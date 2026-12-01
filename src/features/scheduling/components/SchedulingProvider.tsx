@@ -10,6 +10,8 @@ import type { SubscriptionStatusResult } from "@/lib/networking/endpoints/subscr
 import { ToastMessage } from "@/components/ui/Toast";
 import { shouldRepairWorkspaceAfterSnapshotError } from "@/features/auth/auth-bootstrap";
 import { getSubscriptionActivationFeedback, getSubscriptionVerificationFeedback } from "@/features/scheduling/subscription-feedback";
+import { useCatalogOnboarding } from "@/features/scheduling/components/useCatalogOnboarding";
+import type { OnboardingStep } from "@/lib/networking/onboarding-status";
 import { useAuth } from "@/features/auth/components/AuthProvider";
 import { getPricedMessages } from "@/features/scheduling/subscription-pricing";
 import type { SubscriptionPrices } from "@/lib/subscription-plans";
@@ -75,7 +77,8 @@ type SchedulingContextValue = {
   focusedDate: string;
   isFetching: boolean;
   isLoading: boolean;
-  hasLoadedSetupResources: boolean;
+  onboardingStep: OnboardingStep | null;
+  recordCatalogOpening: () => Promise<void>;
   loadError: string | null;
   messages: Messages;
   paymentSettings: BusinessPaymentSettings;
@@ -220,11 +223,10 @@ export function SchedulingProvider({ children, subscriptionPrices }: { children:
     isLoading,
     isSnapshotScopePending
   });
-  const hasLoadedSetupResources = Boolean(authUserId && loadedSnapshotUserId === authUserId) &&
-    loadedSnapshotScopes.some((scope) => {
-      const config = getSchedulingSnapshotScopeConfig(scope);
-      return config.includeEmployees && config.includeServices;
-    });
+  const [onboardingRevision, setOnboardingRevision] = useState(0);
+  const { step: onboardingStep, recordCatalogOpening } = useCatalogOnboarding(
+    businessId, authUserId, onboardingRevision
+  );
 
   function clearWorkspace() {
     didAttemptWorkspaceRepair.current = false;
@@ -402,11 +404,11 @@ export function SchedulingProvider({ children, subscriptionPrices }: { children:
     };
   }, [authStatus, authUserId, hydrateWorkspace, snapshotScope]);
 
-  function showToast(toast: Omit<ToastMessage, "id">) {
+  const showToast = useCallback((toast: Omit<ToastMessage, "id">) => {
     const toastId = `toast-${toastCounter.current}`;
     toastCounter.current += 1;
     setToasts((current) => [{ id: toastId, ...toast }, ...current].slice(0, 3));
-  }
+  }, []);
 
   function dismissToast(toastId: string) {
     setToasts((current) => current.filter((toast) => toast.id !== toastId));
@@ -939,6 +941,7 @@ export function SchedulingProvider({ children, subscriptionPrices }: { children:
   ) {
     try {
       await action();
+      setOnboardingRevision((revision) => revision + 1);
       const didRefresh = await hydrateWorkspace();
 
       if (!didRefresh) {
@@ -1002,7 +1005,8 @@ export function SchedulingProvider({ children, subscriptionPrices }: { children:
         focusedDate,
         isFetching,
         isLoading: isWorkspaceLoading,
-        hasLoadedSetupResources,
+        onboardingStep,
+        recordCatalogOpening,
         loadError,
         messages: copy,
         paymentSettings,

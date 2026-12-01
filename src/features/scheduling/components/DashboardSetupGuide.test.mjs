@@ -21,13 +21,16 @@ function load(path, modules) {
 }
 
 function setup(overrides = {}) {
-  let dismissed = false;
+  let dismissed = null;
   let refIndex = 0;
   let effects = [];
   let focused = 0;
   let tree;
   const refs = [];
-  const setupCreation = load("./useSetupCreation.ts", { "next/navigation": {} });
+  const onboarding = {
+    setupCatalogShareValue: "share-catalog"
+  };
+  const setupCreation = load("./useSetupCreation.ts", { "next/navigation": {}, "@/lib/networking/onboarding-status": onboarding });
   const { DashboardSetupGuide } = load("./DashboardSetupGuide.tsx", {
     "next/link": "Link",
     react: {
@@ -41,9 +44,9 @@ function setup(overrides = {}) {
     "@/components/ui/utils": { cx: (...classes) => classes.join(" ") },
     "@/components/ui/usePointerTilt": { usePointerTilt },
     "@/features/scheduling/components/useSetupCreation": setupCreation,
-    "@/features/scheduling/plan-limits": load("../plan-limits.ts", {})
+    "@/lib/networking/onboarding-status": onboarding
   });
-  const props = { copy, employees: [], services: [], subscriptionTier: "free", isReady: true, isCreating: false, ...overrides };
+  const props = { copy, step: "professional", isInSetupFlow: false, ...overrides };
 
   function nodes(node) {
     if (!node || typeof node !== "object") return [];
@@ -72,18 +75,16 @@ function setup(overrides = {}) {
     hasProgress: (count) => Boolean(find((node) => node.props?.children === copy.progress.replace("{completed}", String(count)))),
     keyDown: (event) => find((node) => node.props?.onKeyDown).onKeyDown(event),
     focusCount: () => focused,
-    stepCard: () => find((node) => node.type === "li")
+    stepCard: () => find((node) => node.type === "li"),
+    catalogCard: () => find((node) => node.type === "li" && node.key === "catalog")
   };
 }
 
-const employee = { id: "employee-1", isVisible: true, isArchived: false };
-const service = { id: "service-1", isArchived: false };
-
-test("the guide waits for the workspace data and starts with personnel", () => {
-  const app = setup({ isReady: false });
+test("the guide waits for the server status and starts with personnel", () => {
+  const app = setup({ step: null });
   assert.equal(app.modal().isOpen, false);
   assert.equal(app.launcher(), undefined);
-  app.render({ isReady: true });
+  app.render({ step: "professional" });
   assert.equal(app.modal().isOpen, true);
   assert.equal(app.action().href, "/personal?setup=create");
   assert.ok(app.hasProgress(0));
@@ -105,47 +106,54 @@ test("Escape closes the guide, returns focus to the launcher and allows reopenin
   assert.ok(app.launcher());
 });
 
-test("businesses with both personnel and services see neither the guide nor the launcher", () => {
-  const app = setup({ employees: [employee], services: [service] });
-  assert.equal(app.modal().isOpen, false);
-  assert.equal(app.launcher(), undefined);
-  app.render({ employees: [{ ...employee, isVisible: false }] });
-  assert.equal(app.modal().isOpen, false);
-  assert.equal(app.launcher(), undefined);
-});
-
-test("the launcher resumes at service after personnel creation and disappears after both steps", () => {
+test("the single guide action advances in order as server status changes", () => {
   const app = setup();
+  assert.equal(app.catalogCard()["aria-disabled"], true);
+  assert.equal(app.stepCard().onClick, undefined);
   app.action().onNavigate();
-  app.render({ isCreating: true });
+  app.render({ isInSetupFlow: true });
   assert.equal(app.modal().isOpen, false);
   assert.equal(app.launcher(), undefined);
-  app.render({ isCreating: false, employees: [employee] });
-  app.launcher().onClick();
-  app.render();
+
+  app.render({ isInSetupFlow: false, step: "service" });
+  assert.equal(app.modal().isOpen, true);
   assert.ok(app.hasProgress(1));
   assert.equal(app.action().href, "/servicios?setup=create");
-  app.render({ services: [service] });
-  assert.equal(app.modal().isOpen, false);
-  assert.equal(app.launcher(), undefined);
+  assert.equal(app.catalogCard()["aria-disabled"], true);
+  app.action().onNavigate();
+
+  app.render({ step: "catalog" });
+  assert.equal(app.modal().isOpen, true);
+  assert.ok(app.hasProgress(2));
+  assert.equal(app.action().href, "/servicios?setup=share-catalog");
+  assert.equal(app.catalogCard()["aria-disabled"], undefined);
+  assert.equal(app.catalogCard().onClick, undefined);
 });
 
-test("only archived records count as missing and hidden personnel leads to the team list", () => {
-  const app = setup({ employees: [{ ...employee, isArchived: true }], services: [{ ...service, isArchived: true }] });
-  assert.equal(app.action().href, "/personal?setup=create");
-  assert.ok(app.hasProgress(0));
-  app.render({ employees: [{ ...employee, isVisible: false }] });
+test("the guide stays closed during catalog sharing and after completion in a new session", () => {
+  const app = setup({ step: "catalog", isInSetupFlow: true });
+  assert.equal(app.modal().isOpen, false);
+  assert.equal(app.launcher(), undefined);
+  app.render({ step: "complete", isInSetupFlow: false });
+  assert.equal(app.modal().isOpen, false);
+  assert.equal(app.launcher(), undefined);
+  const reloaded = setup({ step: "complete" });
+  assert.equal(reloaded.modal().isOpen, false);
+  assert.equal(reloaded.launcher(), undefined);
+});
+
+test("a hidden professional leads to the personnel list before service creation", () => {
+  const app = setup({ step: "enable-professional" });
+  assert.ok(app.hasProgress(1));
   assert.equal(app.action().href, "/personal");
   assert.equal(app.action().children[0], copy.managePersonnel);
-  app.render({ employees: [], services: [service] });
-  assert.ok(app.hasProgress(1));
-  assert.equal(app.action().href, "/personal?setup=create");
 });
 
 test("finishing or canceling a direct creation link removes only the setup query", () => {
   const replacements = [];
   let query = "setup=create&search=Andrea";
   const { useSetupCreation } = load("./useSetupCreation.ts", {
+    "@/lib/networking/onboarding-status": { setupCatalogShareValue: "share-catalog" },
     "next/navigation": {
       usePathname: () => "/personal",
       useRouter: () => ({ replace: (...args) => replacements.push(args) }),
@@ -163,6 +171,12 @@ test("finishing or canceling a direct creation link removes only the setup query
   assert.equal(regular.startsInCreateMode, false);
   regular.leaveSetupCreation();
   assert.equal(replacements.length, 1);
+  query = "setup=share-catalog&search=Andrea";
+  const sharing = useSetupCreation();
+  assert.equal(sharing.startsInCreateMode, false);
+  assert.equal(sharing.startsInCatalogShareMode, true);
+  sharing.leaveSetupCreation();
+  assert.deepEqual(replacements[1], ["/personal?search=Andrea", { scroll: false }]);
 });
 
 test("step cards tilt toward the mouse and reset on leaving or canceling without reacting to touch", () => {

@@ -6,7 +6,10 @@ export const messages = {
     businessType: "Gestor de turnos",
     setupGuide: {
       title: "Empezá a recibir reservas",
-      progress: "{completed} de 2 pasos completados",
+      progress: "{completed} de 3 pasos completados",
+      shareCatalog: "Compartí tu catálogo",
+      catalogCompletionError: "No pudimos terminar la guía. Volvé a abrir el catálogo para reintentar.",
+      catalogHint: "Compartí el link o el QR para que tus clientes empiecen a reservar.",
       personnel: "Agregá a tu primer profesional",
       personnelHint: "Si atendés por tu cuenta, agregate a vos y cargá tus horarios.",
       enablePersonnel: "Hacé visible a un profesional",
@@ -1106,7 +1109,10 @@ export const messages = {
     businessType: "Appointment manager",
     setupGuide: {
       title: "Start getting bookings",
-      progress: "{completed} of 2 steps completed",
+      progress: "{completed} of 3 steps completed",
+      shareCatalog: "Share your catalog",
+      catalogCompletionError: "We couldn’t finish setup. Reopen the catalog to try again.",
+      catalogHint: "Share the link or QR code so your customers can start booking.",
       personnel: "Add your first team member",
       personnelHint: "If you work on your own, add yourself and set your hours.",
       enablePersonnel: "Make a team member visible",

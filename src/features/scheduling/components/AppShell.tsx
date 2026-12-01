@@ -18,6 +18,7 @@ import { NavigationItem, NavigationSidebar } from "@/features/scheduling/compone
 import { freePlanLimits, getMonthlyAppointmentUsage, hasReachedFreeMonthlyAppointmentLimit, isFreePlan } from "@/features/scheduling/plan-limits";
 import { useScheduling } from "@/features/scheduling/components/SchedulingProvider";
 import { setupCreationQuery, setupCreationValue } from "@/features/scheduling/components/useSetupCreation";
+import { setupCatalogShareValue } from "@/lib/networking/onboarding-status";
 
 type AppShellProps = {
   children: ReactNode;
@@ -29,11 +30,12 @@ export function AppShell({ children }: AppShellProps) {
   const didReconcileSubscription = useRef(false);
   const didShowFreeLimitToast = useRef(false);
   const { logout, userId } = useAuth();
-  const { appointments, businessId, dismissToast, employees, hasLoadedSetupResources, isLoading, loadError, messages, profile, refreshWorkspaceSubscription, services, showToast, theme, toasts } = useScheduling();
+  const { appointments, businessId, dismissToast, onboardingStep, isLoading, loadError, messages, profile, refreshWorkspaceSubscription, showToast, theme, toasts } = useScheduling();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const isSetupCreation = (pathname === "/personal" || pathname === "/servicios") &&
-    searchParams.get(setupCreationQuery) === setupCreationValue;
+  const setupAction = searchParams.get(setupCreationQuery);
+  const isSetupFlow = ((pathname === "/personal" || pathname === "/servicios") && setupAction === setupCreationValue) ||
+    (pathname === "/servicios" && setupAction === setupCatalogShareValue && onboardingStep === "catalog");
   const activeView = pathname.startsWith("/calendario")
     ? "calendar"
     : pathname.startsWith("/servicios")
@@ -247,11 +249,8 @@ export function AppShell({ children }: AppShellProps) {
         <DashboardSetupGuide
           key={`${userId}:${businessId}`}
           copy={messages.setupGuide}
-          employees={employees}
-          services={services}
-          subscriptionTier={profile.subscriptionTier}
-          isReady={hasLoadedSetupResources}
-          isCreating={isSetupCreation}
+          step={isLoading ? null : onboardingStep}
+          isInSetupFlow={isSetupFlow}
         />
       ) : null}
     </div>

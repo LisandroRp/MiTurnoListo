@@ -51,7 +51,9 @@ type ServicesViewProps = {
   businessSlug: string;
   subscriptionTier: SubscriptionTier;
   startsInCreateMode?: boolean;
+  startsInCatalogShareMode?: boolean;
   onLeaveSetupCreation?: () => void;
+  onCatalogOpen?: () => void;
   isMercadoPagoConfigured: boolean;
   isTransferConfigured: boolean;
   onSaveService: (service: Service) => Promise<boolean>;
@@ -81,7 +83,9 @@ export function ServicesView({
   businessSlug,
   subscriptionTier,
   startsInCreateMode = false,
+  startsInCatalogShareMode = false,
   onLeaveSetupCreation,
+  onCatalogOpen,
   isMercadoPagoConfigured,
   isTransferConfigured,
   onSaveService,
@@ -104,6 +108,17 @@ export function ServicesView({
   const [savingVisibilityId, setSavingVisibilityId] = useState<string | null>(null);
   const [sharingService, setSharingService] = useState<Service | null>(null);
   const [isSharingCatalog, setIsSharingCatalog] = useState(false);
+  const hasCompletedSetupResources = employees.some((employee) => !employee.isArchived) && services.some((service) => !service.isArchived);
+  const isCatalogModalOpen = (isSharingCatalog || (startsInCatalogShareMode && hasCompletedSetupResources)) && Boolean(businessId) && mode === "grid";
+
+  useEffect(() => {
+    if (isCatalogModalOpen && hasCompletedSetupResources) onCatalogOpen?.();
+  }, [hasCompletedSetupResources, isCatalogModalOpen, onCatalogOpen]);
+
+  function closeCatalogModal() {
+    setIsSharingCatalog(false);
+    if (startsInCatalogShareMode) onLeaveSetupCreation?.();
+  }
   const [lockedService, setLockedService] = useState<Service | null>(null);
   const [pendingMenuAction, setPendingMenuAction] = useState<{ serviceId: string; action: ServiceMenuAction } | null>(null);
   const [serviceSearchTerm, setServiceSearchTerm] = useState("");
@@ -937,11 +952,11 @@ export function ServicesView({
         />
       ) : null}</ModalPresence>
 
-      <ModalPresence>{isSharingCatalog && businessId ? (
+      <ModalPresence>{isCatalogModalOpen && businessId ? (
         <ShareCatalogModal
           messages={messages}
           catalogUrl={getPublicCatalogUrl(businessSlug || businessId)}
-          onClose={() => setIsSharingCatalog(false)}
+          onClose={closeCatalogModal}
           onCopy={() => void copyCatalogLink()}
         />
       ) : null}</ModalPresence>

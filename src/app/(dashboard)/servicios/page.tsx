@@ -1,12 +1,19 @@
 "use client";
 
+import { useCallback } from "react";
+
 import { ServicesView } from "@/features/scheduling/components/ServicesView";
 import { useScheduling } from "@/features/scheduling/components/SchedulingProvider";
 import { useSetupCreation } from "@/features/scheduling/components/useSetupCreation";
 
 export default function ServicesSectionPage() {
-  const { startsInCreateMode, leaveSetupCreation } = useSetupCreation();
-  const { messages, appointments, archiveService, businessId, services, employees, paymentSettings, profile, saveService, deleteService, showToast, unarchiveService } = useScheduling();
+  const { startsInCreateMode, startsInCatalogShareMode, leaveSetupCreation } = useSetupCreation();
+  const { messages, appointments, archiveService, businessId, services, employees, recordCatalogOpening, paymentSettings, profile, saveService, deleteService, showToast, unarchiveService } = useScheduling();
+  const handleCatalogOpen = useCallback(() => {
+    void recordCatalogOpening().catch(() => {
+      showToast({ tone: "error", title: messages.setupGuide.catalogCompletionError });
+    });
+  }, [messages.setupGuide.catalogCompletionError, recordCatalogOpening, showToast]);
   const isTransferConfigured = Boolean(
     paymentSettings.transfers.accountHolder.trim() &&
     paymentSettings.transfers.cbu.trim() &&
@@ -18,7 +25,9 @@ export default function ServicesSectionPage() {
     <ServicesView
       key={String(startsInCreateMode)}
       startsInCreateMode={startsInCreateMode}
+      startsInCatalogShareMode={startsInCatalogShareMode}
       onLeaveSetupCreation={leaveSetupCreation}
+      onCatalogOpen={handleCatalogOpen}
       messages={messages}
       services={services}
       employees={employees}

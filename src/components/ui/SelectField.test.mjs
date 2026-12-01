@@ -238,6 +238,103 @@ test("typing finds accented labels and disabled controls never open or select", 
   } finally { app.restore(); }
 });
 
+test("default rows emphasize only the text during mouse and keyboard navigation", () => {
+  const app = setup({ value: "a" });
+  try {
+    app.open();
+    const optionClasses = (index) => app.options()[index].props.className.split(" ");
+    assert.ok(!app.menu().props.className.includes("space-y-1"));
+    app.options()[3].props.onPointerMove({ pointerType: "mouse" });
+    app.render();
+    assert.ok(optionClasses(3).includes("enabled:hover:font-semibold"));
+    assert.ok(optionClasses(3).includes("enabled:hover:text-brand-strong"));
+    assert.ok(!optionClasses(3).includes("font-semibold"));
+    assert.ok(!optionClasses(3).some((name) => /bg-|outline/.test(name)));
+    assert.equal(app.trigger().props["aria-activedescendant"], "status-options-3");
+
+    app.key("ArrowDown");
+    assert.ok(optionClasses(4).includes("font-semibold"));
+    assert.ok(optionClasses(4).includes("text-brand-strong"));
+    assert.ok(!optionClasses(4).some((name) => /bg-|outline/.test(name)));
+    assert.ok(!optionClasses(3).includes("enabled:hover:font-semibold"));
+    assert.ok(optionClasses(1).includes("bg-brand-soft"));
+    assert.deepEqual(app.changes, []);
+  } finally { app.restore(); }
+});
+
+test("a colored row keeps its colors, emphasizes its text and marks selection with a check", () => {
+  const colorClassName = "bg-success-soft text-success";
+  const options = defaults.map((option) => option.value === "b" ? { ...option, colorClassName } : option);
+  const app = setup({ value: "a", options, listboxClassName: "space-y-1" });
+  try {
+    app.open();
+    const colorRow = () => app.options()[3].props;
+    const defaultEmphasis = /\b(?:bg-input|bg-brand-soft|text-brand-strong|outline-current)\b/;
+    assert.match(app.menu().props.className, /space-y-1/);
+    assert.equal(app.native().props.listboxClassName, undefined);
+    assert.match(colorRow().className, new RegExp(colorClassName));
+    assert.equal(colorRow().children[0].props.children, "Banana");
+    assert.equal(colorRow().children[1], null);
+    assert.doesNotMatch(colorRow().className, /font-semibold/);
+
+    colorRow().onPointerMove({ pointerType: "mouse" });
+    app.render();
+    assert.match(colorRow().className, new RegExp(colorClassName));
+    assert.match(colorRow().className, /enabled:hover:font-semibold/);
+    assert.doesNotMatch(colorRow().className, defaultEmphasis);
+
+    app.key("b");
+    assert.match(colorRow().className, new RegExp(colorClassName));
+    assert.match(colorRow().className, /(?:^| )font-semibold(?: |$)/);
+    assert.doesNotMatch(colorRow().className, defaultEmphasis);
+    assert.equal(app.native().props.children[3].props.children, "Banana");
+    assert.equal(app.trigger().props["aria-activedescendant"], "status-options-3");
+    app.key("Enter");
+    assert.equal(app.changes.at(-1).value, "b");
+    assert.equal(app.trigger().props.children[0].props.children, "Banana");
+    app.open();
+    assert.equal(colorRow()["aria-selected"], true);
+    assert.match(colorRow().className, new RegExp(colorClassName));
+    assert.match(colorRow().className, /(?:^| )font-semibold(?: |$)/);
+    assert.doesNotMatch(colorRow().className, defaultEmphasis);
+    assert.equal(colorRow().children[1].props["aria-hidden"], "true");
+  } finally { app.restore(); }
+});
+
+test("an opted-in trigger uses the committed option colors and returns to neutral for an uncolored option", () => {
+  const options = [
+    { value: "all", label: "All tags" },
+    { value: "active", label: "Active", colorClassName: "bg-success-soft text-success" }
+  ];
+  const app = setup({ value: "all", options, useSelectedOptionColors: true });
+  try {
+    const triggerColors = () => app.trigger().props.className.split(" ");
+    assert.ok(triggerColors().includes("bg-input"));
+    assert.equal(app.native().props.useSelectedOptionColors, undefined);
+    app.open();
+    app.key("ArrowDown");
+    assert.ok(triggerColors().includes("bg-input"));
+    app.key("Enter");
+    assert.equal(app.trigger().props["aria-expanded"], false);
+    assert.ok(triggerColors().includes("bg-success-soft"));
+    assert.ok(triggerColors().includes("text-success"));
+    assert.ok(!triggerColors().includes("bg-input"));
+    assert.ok(!triggerColors().includes("text-primary"));
+    app.open();
+    app.options()[0].props.onClick();
+    app.render();
+    assert.ok(triggerColors().includes("bg-input"));
+    assert.ok(triggerColors().includes("text-primary"));
+    assert.ok(!triggerColors().includes("bg-success-soft"));
+
+    app.props.useSelectedOptionColors = undefined;
+    app.props.value = "active";
+    app.render();
+    assert.ok(triggerColors().includes("bg-input"));
+    assert.ok(!triggerColors().includes("bg-success-soft"));
+  } finally { app.restore(); }
+});
+
 for (const theme of ["theme-coral", "theme-blue", "theme-sage"]) {
   test(`the portaled menu preserves ${theme}, follows its trigger and opens above near the bottom`, () => {
     const app = setup({}, { theme, menuHeight: 600 });

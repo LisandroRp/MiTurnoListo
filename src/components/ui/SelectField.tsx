@@ -8,13 +8,15 @@ import { getSelectMenuPosition } from "@/components/ui/select-menu-position";
 import { cx } from "@/components/ui/utils";
 import { useDropdownMotion } from "@/components/ui/useDropdownMotion";
 
-type SelectOption = { value: string; label: string; disabled?: boolean };
+type SelectOption = { value: string; label: string; disabled?: boolean; colorClassName?: string };
 type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "multiple" | "size"> & {
   label?: string;
+  listboxClassName?: string;
   options: SelectOption[];
+  useSelectedOptionColors?: boolean;
 };
 
-export function SelectField({ label, options, className, id, value, defaultValue, disabled, required, onChange, onInvalid, autoFocus, ...props }: SelectFieldProps) {
+export function SelectField({ label, options, className, listboxClassName, useSelectedOptionColors, id, value, defaultValue, disabled, required, onChange, onInvalid, autoFocus, ...props }: SelectFieldProps) {
   const generatedId = useId();
   const fieldId = id ?? props.name ?? generatedId;
   const menuId = `${fieldId}-options`;
@@ -25,11 +27,13 @@ export function SelectField({ label, options, className, id, value, defaultValue
   const [uncontrolledValue, setUncontrolledValue] = useState(String(defaultValue ?? options.find((option) => !option.disabled)?.value ?? ""));
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [isPointerNavigating, setIsPointerNavigating] = useState(false);
   const [isInvalid, setIsInvalid] = useState(false);
   const [position, setPosition] = useState<ReturnType<typeof getSelectMenuPosition> | null>(null);
   const [themeClass, setThemeClass] = useState("");
   const currentValue = value !== undefined ? String(value) : uncontrolledValue;
   const selected = options.find((option) => option.value === currentValue) ?? options.find((option) => !option.disabled);
+  const selectedColors = useSelectedOptionColors ? selected?.colorClassName : undefined;
   const isExpanded = isOpen && !disabled && options.length > 0;
   if (isOpen && (disabled || !options.some((option) => !option.disabled))) setIsOpen(false);
 
@@ -40,6 +44,7 @@ export function SelectField({ label, options, className, id, value, defaultValue
 
   function openMenu(index = options.findIndex((option) => option.value === selected?.value && !option.disabled)) {
     if (disabled || trigger.current?.matches(":disabled") || !options.some((option) => !option.disabled)) return;
+    setIsPointerNavigating(false);
     setActiveIndex(index >= 0 ? index : options.findIndex((option) => !option.disabled));
     setIsOpen(true);
   }
@@ -69,6 +74,7 @@ export function SelectField({ label, options, className, id, value, defaultValue
         if (isExpanded) choose(activeIndex); else openMenu();
         return;
       }
+      setIsPointerNavigating(false);
       const enabled = options.map((option, index) => option.disabled ? -1 : index).filter((index) => index >= 0);
       if (!enabled.length) return;
       if (event.key === "Home") openMenu(enabled[0]);
@@ -175,7 +181,8 @@ export function SelectField({ label, options, className, id, value, defaultValue
           aria-controls={isExpanded ? menuId : undefined}
           aria-activedescendant={isExpanded && options[activeIndex] && !options[activeIndex].disabled ? `${menuId}-${activeIndex}` : undefined}
           className={cx(
-            "h-11 w-full cursor-pointer appearance-none rounded-lg border border-subtle bg-input px-3 pr-10 text-left text-sm text-primary outline-none transition-colors",
+            "h-11 w-full cursor-pointer appearance-none rounded-lg border border-subtle px-3 pr-10 text-left text-sm outline-none transition-colors",
+            selectedColors ?? "bg-input text-primary",
             "focus:border-brand focus:ring-2 focus:ring-focus disabled:cursor-not-allowed",
             className
           )}
@@ -184,7 +191,7 @@ export function SelectField({ label, options, className, id, value, defaultValue
           onBlur={() => closeMenu()}
         >
           <span className="block truncate">{selected?.label ?? ""}</span>
-          <FiChevronDown className={cx("pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base text-muted transition-transform motion-reduce:transition-none", isExpanded && "rotate-180")} aria-hidden="true" />
+          <FiChevronDown className={cx("pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base transition-transform motion-reduce:transition-none", !selectedColors && "text-muted", isExpanded && "rotate-180")} aria-hidden="true" />
         </button>
         <select
           {...props}
@@ -214,6 +221,7 @@ export function SelectField({ label, options, className, id, value, defaultValue
           aria-labelledby={props["aria-labelledby"] ?? (!label && !props["aria-label"] ? fieldId : undefined)}
           className={cx(
             "fixed z-[100] overflow-y-auto overscroll-contain rounded-lg border border-subtle bg-surface p-1 shadow-lg motion-reduce:animate-none",
+            listboxClassName,
             themeClass,
             !position && "invisible",
             !isExpanded && "pointer-events-none opacity-0"
@@ -221,27 +229,41 @@ export function SelectField({ label, options, className, id, value, defaultValue
           style={{ left: position?.left ?? 0, top: position?.top ?? 0, width: position?.width ?? 0, maxHeight: position?.maxHeight ?? 256 }}
           onMouseDown={(event) => event.preventDefault()}
         >
-          {options.map((option, index) => <button
-            key={option.value}
-            id={`${menuId}-${index}`}
-            type="button"
-            role="option"
-            tabIndex={-1}
-            data-option-index={index}
-            aria-selected={option.value === selected?.value}
-            aria-disabled={Boolean(option.disabled)}
-            disabled={option.disabled}
-            className={cx(
-              "flex min-h-9 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:text-muted disabled:opacity-50",
-              option.value === selected?.value ? "bg-brand-soft font-semibold text-brand-strong" : "text-primary",
-              index === activeIndex && option.value !== selected?.value && "bg-input"
-            )}
-            onPointerMove={(event) => { if (event.pointerType === "mouse" && !option.disabled) setActiveIndex(index); }}
-            onClick={() => choose(index)}
-          >
-            <span className="min-w-0 break-words">{option.label}</span>
-            {option.value === selected?.value ? <FiCheck className="shrink-0" aria-hidden="true" /> : null}
-          </button>)}
+          {options.map((option, index) => {
+            const isSelected = option.value === selected?.value;
+            const isEmphasized = isSelected || (!isPointerNavigating && index === activeIndex);
+
+            return (
+              <button
+                key={option.value}
+                id={`${menuId}-${index}`}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                data-option-index={index}
+                aria-selected={isSelected}
+                aria-disabled={Boolean(option.disabled)}
+                disabled={option.disabled}
+                className={cx(
+                  "flex min-h-9 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:text-muted disabled:opacity-50",
+                  option.colorClassName ?? (isEmphasized ? "text-brand-strong" : "text-primary"),
+                  isSelected && !option.colorClassName && "bg-brand-soft",
+                  isEmphasized && "font-semibold",
+                  isPointerNavigating && "enabled:hover:font-semibold",
+                  isPointerNavigating && !option.colorClassName && "enabled:hover:text-brand-strong"
+                )}
+                onPointerMove={(event) => {
+                  if (event.pointerType !== "mouse" || option.disabled) return;
+                  setIsPointerNavigating(true);
+                  setActiveIndex(index);
+                }}
+                onClick={() => choose(index)}
+              >
+                <span className="min-w-0 break-words">{option.label}</span>
+                {isSelected ? <FiCheck className="shrink-0" aria-hidden="true" /> : null}
+              </button>
+            );
+          })}
         </div>, document.body
       ) : null}
     </div>

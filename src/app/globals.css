@@ -26,6 +26,8 @@
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-status-violet: var(--status-violet);
+  --color-status-violet-soft: var(--status-violet-soft);
   --color-employee-coral: var(--employee-coral);
   --color-employee-amber: var(--employee-amber);
   --color-employee-blue: var(--employee-blue);
@@ -110,6 +112,8 @@
 }
 
 :root {
+  --status-violet: oklch(0.38 0.145 314);
+  --status-violet-soft: oklch(0.9 0.065 314);
   --employee-coral: oklch(0.7 0.18 40);
   --employee-amber: oklch(0.78 0.16 90);
   --employee-blue: oklch(0.62 0.15 235);

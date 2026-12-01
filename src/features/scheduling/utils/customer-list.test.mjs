@@ -52,6 +52,7 @@ test("the repeat-booking metric includes all tags while frequent remains a disti
 });
 
 test("date range uses the business date and combines with tags", () => {
+  const now = new Date("2026-10-09T12:00:00Z");
   const customers = [
     customer("before", { lastBookedAt: "2026-10-09T01:00:00Z" }),
     customer("inside", { lastBookedAt: "2026-10-09T04:00:00Z" }),
@@ -63,7 +64,7 @@ test("date range uses the business date and combines with tags", () => {
     dateFrom: "2026-10-09",
     dateTo: "2026-10-09",
     tag: "new"
-  }).map((item) => item.id), ["inside"]);
+  }, now).map((item) => item.id), ["inside"]);
 });
 
 test("sorting spans the complete customer set before pagination", () => {

@@ -1,4 +1,4 @@
-import { CustomerTagInfo } from "@/features/scheduling/components/CustomerTagBadge";
+import { CustomerTagInfo, getCustomerTagColorClasses } from "@/features/scheduling/components/CustomerTagBadge";
 
 import { Button } from "@/components/ui/Button";
 import { SelectField } from "@/components/ui/SelectField";
@@ -53,7 +53,13 @@ export function CustomerFilters({
         <SelectField
           name="customers-tag"
           value={tag}
-          options={tags.map((value) => ({ value, label: value === "all" ? messages.customers.allTags : messages.customers.tags[value] }))}
+          listboxClassName="space-y-1"
+          useSelectedOptionColors
+          options={tags.map((value) => value === "all" ? { value, label: messages.customers.allTags } : {
+            value,
+            label: messages.customers.tags[value],
+            colorClassName: getCustomerTagColorClasses(value)
+          })}
           onChange={(event) => onTagChange(event.target.value as CustomerTagFilter)}
         />
       </div>

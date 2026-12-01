@@ -1,17 +1,23 @@
 import { FiInfo } from "react-icons/fi";
 
-import { Badge } from "@/components/ui/Badge";
+import { Badge, badgeToneClasses } from "@/components/ui/Badge";
 import { FloatingInfoPopover } from "@/components/ui/FloatingInfoPopover";
+import { cx } from "@/components/ui/utils";
 import { Messages } from "@/features/scheduling/i18n/messages";
 import { CustomerTag } from "@/features/scheduling/utils/customer-list";
 
 const tagStyles = {
   new: { tone: "neutral", className: "bg-shell text-primary" },
   active: { tone: "success", className: undefined },
-  frequent: { tone: "brand", className: undefined },
+  frequent: { tone: "violet", className: undefined },
   vip: { tone: "warning", className: "bg-warning-soft text-warning" },
   atRisk: { tone: "danger", className: undefined }
 } as const;
+
+export function getCustomerTagColorClasses(tag: CustomerTag) {
+  const { tone, className } = tagStyles[tag];
+  return cx(badgeToneClasses[tone], className);
+}
 
 export function CustomerTagBadge({ tag, messages }: { tag: CustomerTag; messages: Messages }) {
   const style = tagStyles[tag];

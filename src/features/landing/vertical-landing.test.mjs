@@ -32,7 +32,7 @@ const verticals = [
 
 test("vertical routes select configuration instead of duplicating page content", () => {
   for (const vertical of verticals) {
-    const page = readProjectFile(`src/app/${vertical.key}/page.tsx`);
+    const page = readProjectFile(`src/app/(commercial)/${vertical.key}/page.tsx`);
     const og = readProjectFile(`src/app/${vertical.key}/opengraph-image.tsx`);
 
     assert.equal(page.includes(`verticalLandingConfigs.${vertical.key}`), true);
@@ -104,7 +104,7 @@ test("all vertical landings keep three plans on one desktop row without an orpha
   assert.match(pricing, /className="mt-8 grid gap-4 lg:grid-cols-3"/);
   assert.doesNotMatch(pricing, /grid-cols-2/);
   for (const vertical of ["barberias", "peluquerias", "estetica"]) {
-    const page = readProjectFile(`src/app/${vertical}/page.tsx`);
+    const page = readProjectFile(`src/app/(commercial)/${vertical}/page.tsx`);
     assert.match(page, /<VerticalLanding config=\{config\}/);
   }
 });

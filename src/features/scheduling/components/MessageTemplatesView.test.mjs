@@ -145,7 +145,7 @@ test("failed saves preserve the draft and report an actionable error", async () 
 });
 
 test("message service links respect public visibility, archived services and Free plan caps", () => {
-  const pageUrl = new URL("../../../app/(dashboard)/mensajes/page.tsx", import.meta.url);
+  const pageUrl = new URL("../../../app/(product)/(dashboard)/mensajes/page.tsx", import.meta.url);
   let tier = "free";
   const loaded = new Module(pageUrl.pathname);
   loaded.filename = pageUrl.pathname;

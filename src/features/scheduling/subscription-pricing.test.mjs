@@ -29,7 +29,7 @@ test("configured checkout prices also populate localized cards, modal headings a
 });
 
 test("only numeric public prices cross the server-to-client boundary", () => {
-  const layout = readFileSync(new URL("../../app/layout.tsx", import.meta.url), "utf8");
+  const layout = readFileSync(new URL("../../app/(product)/layout.tsx", import.meta.url), "utf8");
   const provider = readFileSync(new URL("./components/SchedulingProvider.tsx", import.meta.url), "utf8");
   assert.match(layout, /subscriptionPrices=\{getSubscriptionPrices\(\)\}/);
   assert.match(provider, /getPricedMessages\(messages\[locale\], subscriptionPrices, locale\)/);

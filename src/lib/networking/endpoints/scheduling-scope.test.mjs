@@ -14,7 +14,7 @@ test("profile snapshot does not load payment settings", () => {
 
 test("profile snapshot does not load referral summary", () => {
   const schedulingEndpoint = readFileSync(resolve(projectRoot, "src/lib/networking/endpoints/scheduling.ts"), "utf8");
-  const profilePage = readFileSync(resolve(projectRoot, "src/app/(dashboard)/perfil/page.tsx"), "utf8");
+  const profilePage = readFileSync(resolve(projectRoot, "src/app/(product)/(dashboard)/perfil/page.tsx"), "utf8");
 
   assert.equal(schedulingEndpoint.includes('return scope === "referrals";'), true);
   assert.equal(profilePage.includes("getReferralSummary"), true);
@@ -32,7 +32,7 @@ test("payment method screens still load payment settings", () => {
 
 test("profile hydration does not wait for super admin status", () => {
   const schedulingProvider = readFileSync(resolve(projectRoot, "src/features/scheduling/components/SchedulingProvider.tsx"), "utf8");
-  const profilePage = readFileSync(resolve(projectRoot, "src/app/(dashboard)/perfil/page.tsx"), "utf8");
+  const profilePage = readFileSync(resolve(projectRoot, "src/app/(product)/(dashboard)/perfil/page.tsx"), "utf8");
 
   assert.equal(schedulingProvider.includes("getSuperAdminStatus"), false);
   assert.equal(profilePage.includes("getSuperAdminStatus"), true);

@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { TextField } from "@/components/ui/TextField";
 import { EmailConfirmationResendButton } from "@/features/auth/components/EmailConfirmationResendButton";
+import { rememberRegistrationConfirmation } from "@/features/auth/actions/registration-confirmation";
 import { useAuth } from "@/features/auth/components/AuthProvider";
+import { registrationConfirmationPath } from "@/features/auth/registration-confirmation";
+import { clearRegistration, forwardMetaRegistration } from "@/lib/analytics/meta";
 
 type SignUpFormProps = {
   nextPath: string;
@@ -53,18 +56,31 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
 
     setIsSubmitting(true);
     const result = await signUp(email, password, rememberSession, businessName);
-    setIsSubmitting(false);
 
     if (result.status === "error") {
+      setIsSubmitting(false);
       setErrorMessage(result.message);
       return;
     }
 
     if (result.status === "authenticated") {
-      router.replace(nextPath);
+      if (nextPath !== "/inicio" || !forwardMetaRegistration()) router.replace(nextPath);
       return;
     }
 
+    if (nextPath === "/inicio") {
+      try {
+        if (await rememberRegistrationConfirmation(result.email)) {
+          if (!forwardMetaRegistration()) router.replace(registrationConfirmationPath);
+          return;
+        }
+      } catch {
+        // Stay on the sign-up form when the temporary receipt cannot be saved.
+      }
+      clearRegistration();
+    }
+
+    setIsSubmitting(false);
     setConfirmationEmail(result.email);
     setSuccessMessage(`Tu cuenta se creó correctamente. Te enviamos un mail a ${result.email} para confirmarla antes de iniciar sesión.`);
   }

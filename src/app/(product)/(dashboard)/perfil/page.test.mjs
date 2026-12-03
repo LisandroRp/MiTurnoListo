@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import Module, { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
-import * as referralRules from "../../../lib/referral-rules.ts";
+import * as referralRules from "../../../../lib/referral-rules.ts";
 
-const feedbackFile = new URL("../../../features/scheduling/subscription-feedback.ts", import.meta.url);
+const feedbackFile = new URL("../../../../features/scheduling/subscription-feedback.ts", import.meta.url);
 const feedbackModule = new Module(feedbackFile.pathname);
 feedbackModule._compile(ts.transpileModule(readFileSync(feedbackFile, "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }

@@ -12,7 +12,7 @@ test("service durations show hours and remaining minutes with correct singular a
 });
 
 test("table and public duration displays use the formatter while service input and review retain minutes", () => {
-  for (const file of ["../../booking-flow/components/PublicServicesCatalog.tsx", "../../booking-flow/components/BookingFlow/steps/ServiceStep.tsx", "../../booking-flow/components/BookingFlow/layout/BookingSidebar.tsx", "../../../app/(dashboard)/nueva-reserva/page.tsx", "../components/ServicesView.tsx"]) {
+  for (const file of ["../../booking-flow/components/PublicServicesCatalog.tsx", "../../booking-flow/components/BookingFlow/steps/ServiceStep.tsx", "../../booking-flow/components/BookingFlow/layout/BookingSidebar.tsx", "../../../app/(product)/(dashboard)/nueva-reserva/page.tsx", "../components/ServicesView.tsx"]) {
     const source = readFileSync(new URL(file, import.meta.url), "utf8");
     assert.match(source, /formatServiceDuration\(service.durationMinutes, messages.services\)/);
   }

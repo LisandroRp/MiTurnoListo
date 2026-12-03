@@ -13,7 +13,7 @@ import { getSupabaseBrowserClient } from "@/lib/networking/clients/supabase-brow
 import { bootstrapWorkspace } from "@/lib/networking/endpoints/auth";
 import { getPayloadErrorMessage } from "@/lib/networking/response-errors";
 import { trackGoogleEvent } from "@/lib/analytics/ga";
-import { trackMetaEvent } from "@/lib/analytics/meta";
+import { recordMetaRegistrationSuccess } from "@/lib/analytics/meta";
 import { resetProUpgradePrompt } from "@/lib/pro-upgrade-session";
 
 const passwordRecoverySessionKey = "miturnolisto_password_recovery";
@@ -297,12 +297,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         trackGoogleEvent("sign_up", {
           method: "email"
         });
-        trackMetaEvent("CompleteRegistration", {
-          method: "email"
-        });
         trackBusinessCreated(await bootstrapWorkspace(data.session.access_token, {
           businessName: normalizedBusinessName
         }));
+        recordMetaRegistrationSuccess("authenticated");
       } catch (bootstrapError) {
         await signOutLocally();
         return {
@@ -328,9 +326,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       trackGoogleEvent("sign_up", {
         method: "email"
       });
-      trackMetaEvent("CompleteRegistration", {
-        method: "email"
-      });
+      recordMetaRegistrationSuccess("confirmation_required");
 
       return {
         status: "confirmation_required",
@@ -479,5 +475,4 @@ function trackBusinessCreated(payload: { businessCreated?: boolean }) {
   }
 
   trackGoogleEvent("business_created");
-  trackMetaEvent("BusinessCreated");
 }

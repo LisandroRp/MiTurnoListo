@@ -71,7 +71,7 @@ test("unavailable, reserved and failed metadata queries fall back without exposi
 });
 
 test("both dynamic public routes generate their own metadata", () => {
-  for (const path of ["../../app/[businessSlug]/page.tsx", "../../app/[businessSlug]/[serviceSlug]/page.tsx"]) {
+  for (const path of ["../../app/(product)/[businessSlug]/page.tsx", "../../app/(product)/[businessSlug]/[serviceSlug]/page.tsx"]) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
     assert.match(source, /export async function generateMetadata/);
     assert.match(source, /return getPublicPageMetadata\(businessSlug/);

@@ -12,7 +12,7 @@ function readProjectFile(path) {
 
 test("service management no longer exposes image upload controls", () => {
   const servicesView = readProjectFile("src/features/scheduling/components/ServicesView.tsx");
-  const servicesPage = readProjectFile("src/app/(dashboard)/servicios/page.tsx");
+  const servicesPage = readProjectFile("src/app/(product)/(dashboard)/servicios/page.tsx");
 
   assert.equal(servicesView.includes("ImageUploadField"), false);
   assert.equal(servicesView.includes("pendingServiceImageFile"), false);
@@ -22,7 +22,7 @@ test("service management no longer exposes image upload controls", () => {
 
 test("service catalogs no longer render service images", () => {
   const publicCatalog = readProjectFile("src/features/booking-flow/components/PublicServicesCatalog.tsx");
-  const bookingPreview = readProjectFile("src/app/(dashboard)/nueva-reserva/page.tsx");
+  const bookingPreview = readProjectFile("src/app/(product)/(dashboard)/nueva-reserva/page.tsx");
   const publicServicesEndpoint = readProjectFile("src/lib/networking/endpoints/public-services.ts");
   const publicServicesRoute = readProjectFile("src/app/api/public-services/[businessId]/route.ts");
 
@@ -334,8 +334,8 @@ test("admin assisted booking suggests existing customers after a debounce", () =
 });
 
 test("admin can create walk-in appointments from home and new booking", () => {
-  const homePage = readProjectFile("src/app/(dashboard)/inicio/page.tsx");
-  const newBookingPage = readProjectFile("src/app/(dashboard)/nueva-reserva/page.tsx");
+  const homePage = readProjectFile("src/app/(product)/(dashboard)/inicio/page.tsx");
+  const newBookingPage = readProjectFile("src/app/(product)/(dashboard)/nueva-reserva/page.tsx");
   const dashboardView = readProjectFile("src/features/scheduling/components/DashboardView.tsx");
   const calendarView = readProjectFile("src/features/scheduling/components/CalendarView.tsx");
   const walkInModal = readProjectFile("src/features/scheduling/components/WalkInAppointmentModal.tsx");
@@ -369,7 +369,7 @@ test("admin can create walk-in appointments from home and new booking", () => {
 });
 
 test("admin new booking list only shows services with available slots", () => {
-  const newBookingPage = readProjectFile("src/app/(dashboard)/nueva-reserva/page.tsx");
+  const newBookingPage = readProjectFile("src/app/(product)/(dashboard)/nueva-reserva/page.tsx");
   const messages = readProjectFile("src/features/scheduling/i18n/messages.ts");
 
   assert.equal(newBookingPage.includes("getAvailableSlotsForEmployees"), true);

@@ -1,12 +1,8 @@
-import { getSubscriptionPrices } from "@/lib/subscription-plans";
 import type { Metadata } from "next";
-import "./globals.css";
+import "@/app/globals.css";
 
 import { GoogleAnalytics } from "@/components/composed/GoogleAnalytics";
 import { MarketingEventTracker } from "@/components/composed/MarketingEventTracker";
-import { MetaPixel } from "@/components/composed/MetaPixel";
-import { AuthProvider } from "@/features/auth/components/AuthProvider";
-import { SchedulingProvider } from "@/features/scheduling/components/SchedulingProvider";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://www.miturnolisto.com";
 const siteName = "MiTurnoListo";
@@ -14,6 +10,7 @@ const siteDescription = "MiTurnoListo es una agenda virtual y organizador de tur
 const socialImage = "/branding/og-image.png";
 
 export const metadata: Metadata = {
+  referrer: "strict-origin",
   metadataBase: new URL(siteUrl),
   title: {
     default: siteName,
@@ -93,16 +90,17 @@ export const metadata: Metadata = {
   }
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export function RootDocument({ children, analytics }: Readonly<{
+  children: React.ReactNode;
+  analytics?: React.ReactNode;
+}>) {
   return (
     <html lang="es">
       <body>
         <GoogleAnalytics />
-        <MetaPixel />
+        {analytics}
         <MarketingEventTracker />
-        <AuthProvider>
-          <SchedulingProvider subscriptionPrices={getSubscriptionPrices()}>{children}</SchedulingProvider>
-        </AuthProvider>
+        {children}
       </body>
     </html>
   );

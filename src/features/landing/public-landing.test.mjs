@@ -57,7 +57,7 @@ test("public landing keeps general examples neutral", () => {
 });
 
 test("global landing metadata keeps Spanish accents in crawler-visible copy", () => {
-  const layout = readProjectFile("src/app/layout.tsx");
+  const layout = readProjectFile("src/app/_shared/RootDocument.tsx");
 
   assert.equal(layout.includes("Gestioná reservas"), true);
   assert.equal(layout.includes("gestión de turnos"), true);

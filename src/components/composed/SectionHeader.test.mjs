@@ -45,9 +45,9 @@ test("all dashboard section headings use the same icon as their drawer item", ()
     ["features/scheduling/components/SuggestionsView.tsx", "suggestions"],
     ["features/scheduling/components/PaymentMethodsView.tsx", "paymentMethods"],
     ["features/scheduling/components/MessageTemplatesView.tsx", "messages"],
-    ["app/(dashboard)/nueva-reserva/page.tsx", "newBooking"],
-    ["app/(dashboard)/referidos/page.tsx", "referrals"],
-    ["app/(dashboard)/metodos-de-pago/page.tsx", "paymentMethods"]
+    ["app/(product)/(dashboard)/nueva-reserva/page.tsx", "newBooking"],
+    ["app/(product)/(dashboard)/referidos/page.tsx", "referrals"],
+    ["app/(product)/(dashboard)/metodos-de-pago/page.tsx", "paymentMethods"]
   ];
   const shell = readFileSync(new URL("features/scheduling/components/AppShell.tsx", root), "utf8");
   for (const [path, view] of files) {

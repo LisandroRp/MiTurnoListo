@@ -20,7 +20,7 @@ export function LandingAnchorLink({
       behavior: "smooth",
       block: "start"
     });
-    window.history.replaceState(null, "", `#${targetId}`);
+    window.history.replaceState(window.history.state, "", `#${targetId}`);
   }
 
   return (

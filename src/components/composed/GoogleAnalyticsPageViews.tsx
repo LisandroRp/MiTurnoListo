@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { trackGooglePageView } from "@/lib/analytics/ga";
+import { metaRegistrationPath } from "@/lib/analytics/meta";
 
 export function GoogleAnalyticsPageViews() {
   const pathname = usePathname();
@@ -11,6 +12,8 @@ export function GoogleAnalyticsPageViews() {
   const lastTrackedUrl = useRef("");
 
   useEffect(() => {
+    if (pathname === metaRegistrationPath) return;
+
     const queryString = searchParams.toString();
     const path = queryString ? `${pathname}?${queryString}` : pathname;
     const url = new URL(path, window.location.origin).toString();

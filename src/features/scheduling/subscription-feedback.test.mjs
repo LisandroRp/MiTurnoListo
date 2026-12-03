@@ -27,7 +27,7 @@ test("activation feedback names the confirmed plan in both languages and all ent
     }
     assert.doesNotMatch(messages[locale].profile.subscriptionPendingDescription, /PRO/);
   }
-  for (const path of ["./components/AppShell.tsx", "./components/SchedulingProvider.tsx", "../../app/(dashboard)/perfil/page.tsx"]) {
+  for (const path of ["./components/AppShell.tsx", "./components/SchedulingProvider.tsx", "../../app/(product)/(dashboard)/perfil/page.tsx"]) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
     assert.match(source, /getSubscriptionActivationFeedback\((?:messages|copy), result.subscriptionTier\)/);
   }
@@ -46,7 +46,7 @@ test("verification notices are localized, shown only once and never announce a m
     const exhausted = getSubscriptionVerificationFeedback(messages[locale], { reason: "temporary", retryAt: null, showNotice: true, needsReview: true });
     assert.equal(exhausted.description, messages[locale].profile.subscriptionVerificationExhausted);
   }
-  for (const path of ["./components/AppShell.tsx", "../../app/(dashboard)/perfil/page.tsx"]) {
+  for (const path of ["./components/AppShell.tsx", "../../app/(product)/(dashboard)/perfil/page.tsx"]) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
     assert.match(source, /result.status !== "verification_deferred"/);
   }

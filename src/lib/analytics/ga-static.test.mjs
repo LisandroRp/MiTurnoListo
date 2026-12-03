@@ -22,20 +22,6 @@ test("Google Analytics uses the public environment variable without duplicating 
   assert.equal(pageViews.includes('trackGooglePageView(url)'), true);
 });
 
-test("Meta Pixel uses the public environment variable and client-side page views", () => {
-  const rootLayout = readProjectFile("src/app/layout.tsx");
-  const metaPixel = readProjectFile("src/components/composed/MetaPixel.tsx");
-  const pageViews = readProjectFile("src/components/composed/MetaPixelPageViews.tsx");
-  const metaHelper = readProjectFile("src/lib/analytics/meta.ts");
-
-  assert.equal(rootLayout.includes("<MetaPixel />"), true);
-  assert.equal(metaPixel.includes("process.env.NEXT_PUBLIC_META_PIXEL_ID"), true);
-  assert.equal(metaPixel.includes("1086712663988091"), false);
-  assert.equal(metaPixel.includes("connect.facebook.net/en_US/fbevents.js"), true);
-  assert.equal(pageViews.includes('trackMetaEvent("PageView")'), true);
-  assert.equal(metaHelper.includes("trackMetaEvent"), true);
-});
-
 test("marketing CTA analytics are delegated through typed tracking", () => {
   const marketingTracker = readProjectFile("src/components/composed/MarketingEventTracker.tsx");
   const verticalLanding = readProjectFile("src/features/landing/components/VerticalLanding.tsx");
@@ -57,21 +43,14 @@ test("funnel events fire only after confirmed product actions", () => {
 
   assert.equal(authProvider.includes('trackGoogleEvent("sign_up"'), true);
   assert.equal(authProvider.includes('method: "email"'), true);
-  assert.equal(authProvider.includes('trackMetaEvent("CompleteRegistration"'), true);
   assert.equal(authProvider.includes('trackGoogleEvent("business_created"'), true);
-  assert.equal(authProvider.includes('trackMetaEvent("BusinessCreated"'), true);
   assert.equal(bootstrapRoute.includes("businessCreated"), true);
   assert.equal(schedulingProvider.includes('trackGoogleEvent("service_created"'), true);
-  assert.equal(schedulingProvider.includes('trackMetaEvent("ServiceCreated"'), true);
   assert.equal(schedulingProvider.includes('trackGoogleEvent("staff_created"'), true);
-  assert.equal(schedulingProvider.includes('trackMetaEvent("StaffCreated"'), true);
   assert.equal(schedulingProvider.includes('trackGoogleEvent("premium_started"'), true);
-  assert.equal(schedulingProvider.includes('trackMetaEvent("InitiateCheckout"'), true);
-  assert.equal(schedulingProvider.includes('trackMetaEventOnce("Purchase"'), true);
   assert.equal(schedulingProvider.includes('trackGoogleEvent("purchase"'), true);
   assert.equal(schedulingProvider.includes("transaction_id: purchase.paymentId"), true);
   assert.equal(schedulingProvider.includes("trackedPurchasePaymentIds"), true);
-  assert.equal(schedulingProvider.includes("payment_id: purchase.paymentId"), true);
   assert.equal(schedulingProvider.includes("value: purchase.amount"), true);
 });
 

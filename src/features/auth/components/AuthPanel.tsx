@@ -12,13 +12,15 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { cx } from "@/components/ui/utils";
 import { useAuth } from "@/features/auth/components/AuthProvider";
+import { ConfirmEmailForm } from "@/features/auth/components/ConfirmEmailForm";
 import { ForgotPasswordForm } from "@/features/auth/components/ForgotPasswordForm";
 import { LoginForm } from "@/features/auth/components/LoginForm";
 import { ResetPasswordForm } from "@/features/auth/components/ResetPasswordForm";
 import { SignUpForm } from "@/features/auth/components/SignUpForm";
+import { isForwardingMetaRegistration } from "@/lib/analytics/meta";
 import { storePendingReferralCode } from "@/lib/networking/endpoints/auth";
 
-type AuthMode = "login" | "signup" | "forgot" | "recovery";
+type AuthMode = "login" | "signup" | "confirm" | "forgot" | "recovery";
 
 const authCopy = {
   login: {
@@ -44,6 +46,16 @@ const authCopy = {
     cardTitle: "Crear cuenta",
     cardDescription: "Creá un usuario nuevo para entrar al panel con tus propias credenciales.",
     switchPrompt: "¿Ya tenés cuenta?",
+    switchLabel: "Iniciar sesión"
+  },
+  confirm: {
+    sideBadge: "Alta de cuenta",
+    sideTitle: "Activá tu cuenta para empezar a gestionar tus turnos.",
+    sideDescription: "Revisá tu casilla de correo para confirmar tu cuenta.",
+    cardBadge: "Confirmación de cuenta",
+    cardTitle: "Reenviar mail de confirmación",
+    cardDescription: "Ingresá el mail que usaste para crear tu cuenta.",
+    switchPrompt: "¿Ya confirmaste tu cuenta?",
     switchLabel: "Iniciar sesión"
   },
   forgot: {
@@ -87,7 +99,7 @@ function getSafeNextPath(nextPath: string | null) {
 }
 
 function getMode(modeParam: string | null): AuthMode {
-  if (modeParam === "signup" || modeParam === "forgot" || modeParam === "recovery") {
+  if (modeParam === "signup" || modeParam === "confirm" || modeParam === "forgot" || modeParam === "recovery") {
     return modeParam;
   }
 
@@ -117,7 +129,7 @@ export function AuthPanel() {
       ? "signup"
       : mode === "signup"
         ? "login"
-        : mode === "forgot"
+        : mode === "forgot" || mode === "confirm"
           ? "login"
           : "forgot";
   const loginHref = createModeHref("login", nextPath);
@@ -129,6 +141,7 @@ export function AuthPanel() {
 
   useEffect(() => {
     if (status === "authenticated" && mode !== "recovery") {
+      if (mode === "signup" && isForwardingMetaRegistration()) return;
       router.replace(nextPath);
     }
   }, [mode, nextPath, router, status]);
@@ -196,6 +209,8 @@ export function AuthPanel() {
                   />
                 ) : mode === "signup" ? (
                   <SignUpForm nextPath={nextPath} />
+                ) : mode === "confirm" ? (
+                  <ConfirmEmailForm />
                 ) : mode === "forgot" ? (
                   <ForgotPasswordForm />
                 ) : (

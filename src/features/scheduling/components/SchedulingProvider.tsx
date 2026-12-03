@@ -67,7 +67,6 @@ import { activateReferralProgram as activateReferralProgramRequest, activateRefe
 import type { ReferralSummary } from "@/features/scheduling/types";
 import { SubscriptionPurchase } from "@/lib/networking/endpoints/subscription";
 import { trackGoogleEvent } from "@/lib/analytics/ga";
-import { trackMetaEvent, trackMetaEventOnce } from "@/lib/analytics/meta";
 
 type SchedulingContextValue = {
   appointments: Appointment[];
@@ -283,7 +282,6 @@ export function SchedulingProvider({ children, subscriptionPrices }: { children:
 
         if (bootstrapResult.businessCreated) {
           trackGoogleEvent("business_created");
-          trackMetaEvent("BusinessCreated");
         }
       } catch {
         throw new Error("No pudimos cargar tu espacio. Refrescá la página o volvé a iniciar sesión.");
@@ -437,7 +435,6 @@ export function SchedulingProvider({ children, subscriptionPrices }: { children:
 
     if (didSave && isNewService) {
       trackGoogleEvent("service_created");
-      trackMetaEvent("ServiceCreated");
     }
 
     return didSave;
@@ -538,7 +535,6 @@ export function SchedulingProvider({ children, subscriptionPrices }: { children:
 
     if (didSave && isNewEmployee) {
       trackGoogleEvent("staff_created");
-      trackMetaEvent("StaffCreated");
     }
 
     return didSave;
@@ -683,10 +679,6 @@ export function SchedulingProvider({ children, subscriptionPrices }: { children:
             ...getSubscriptionActivationFeedback(copy, result.subscriptionTier)
           });
         }
-      } else if (result.checkoutUrl) {
-        trackMetaEvent("InitiateCheckout", {
-          content_name: "Premium"
-        });
       }
 
       return result;
@@ -983,12 +975,6 @@ export function SchedulingProvider({ children, subscriptionPrices }: { children:
     trackGoogleEvent("purchase", {
       currency: purchase.currency,
       transaction_id: purchase.paymentId,
-      value: purchase.amount
-    });
-    trackMetaEventOnce("Purchase", `premium-${purchase.paymentId}`, {
-      content_name: "Premium",
-      currency: purchase.currency,
-      payment_id: purchase.paymentId,
       value: purchase.amount
     });
   }

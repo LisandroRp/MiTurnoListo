@@ -78,7 +78,7 @@ test("catalog cards hide prices only for services with the visibility option ena
   try {
     modules.react = { ...react, useEffect: () => {}, useState: (initial) => [typeof initial === "object" ? payload : initial === true ? false : initial, () => {}] };
     modules["next/link"] = { default: ({ children, ...props }) => createElement("a", props, children) };
-    modules["@/components/composed/BrandMark"] = { BrandMark: () => null };
+    modules["@/features/booking-flow/components/PublicBrandFooter"] = { PublicBrandFooter: () => null };
     modules["@/features/booking-flow/components/PublicBusinessHeader"] = { PublicBusinessHeader: () => null };
     modules["@/components/ui/TextField"] = { TextField: () => null };
     modules["@/components/ui/SelectField"] = { SelectField: () => null };

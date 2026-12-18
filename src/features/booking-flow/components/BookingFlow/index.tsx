@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { BrandMark } from "@/components/composed/BrandMark";
 import { useEffect, useRef, useState } from "react";
 import { PublicBusinessHeader } from "@/features/booking-flow/components/PublicBusinessHeader";
@@ -265,12 +264,7 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
   if (!isPreview && publicError) {
     return (
       <BookingShell className="place-items-center" theme={theme} mode={mode}>
-        <div className="grid justify-items-center gap-6 text-center">
-          <Link href="/" aria-label="Ir al inicio">
-            <BrandMark variant="full" size="xl" align="center" priority />
-          </Link>
-          <StateCard title={copy.loadErrorTitle} />
-        </div>
+        <StateCard title={copy.loadErrorTitle} />
       </BookingShell>
     );
   }
@@ -279,6 +273,7 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
     return (
       <BookingShell theme={theme} mode={mode}>
         <UnavailableBookingState
+          isPreview={isPreview}
           businessName={unavailableDetails?.businessName ?? messages.appName}
           description={getUnavailableBookingDescription(unavailableDetails?.reason, copy)}
           logoUrl={unavailableDetails?.publicLogoUrl ?? ""}
@@ -292,6 +287,7 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
     return (
       <BookingShell theme={theme} mode={mode}>
         <UnavailableBookingState
+          isPreview={isPreview}
           businessName={messages.appName}
           description={copy.unavailableDescriptions.unknown}
           logoUrl=""
@@ -305,6 +301,7 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
     return (
       <BookingShell theme={theme} mode={mode}>
         <UnavailableBookingState
+          isPreview={isPreview}
           businessName={publicHeader.businessName}
           description={copy.unavailableDescriptions.serviceNotPublic}
           logoUrl={publicHeader.publicLogoUrl}
@@ -318,6 +315,7 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
     return (
       <BookingShell theme={theme} mode={mode}>
         <UnavailableBookingState
+          isPreview={isPreview}
           businessName={publicHeader.businessName}
           description={copy.unavailableDescriptions.noVisibleEmployees}
           logoUrl={publicHeader.publicLogoUrl}
@@ -689,25 +687,29 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
 function UnavailableBookingState({
   businessName,
   description,
+  isPreview,
   logoUrl,
   title
 }: {
   businessName: string;
+  isPreview: boolean;
   description: string;
   logoUrl: string;
   title: string;
 }) {
   return (
-    <div className="relative grid min-h-[calc(100vh-4rem)] place-items-center text-center">
-      <div className="absolute left-1/2 top-0 -translate-x-1/2">
+    <div className={isPreview ? "relative grid min-h-[calc(100vh-4rem)] place-items-center text-center" : "grid content-center justify-items-center gap-6 text-center"}>
+      <div className={isPreview ? "absolute left-1/2 top-0 -translate-x-1/2" : "justify-self-center"}>
         {logoUrl ? (
           <div
             className="h-32 w-32 rounded-3xl bg-contain bg-center bg-no-repeat sm:h-40 sm:w-40"
             style={{ backgroundImage: `url(${logoUrl})` }}
             aria-label={businessName}
           />
-        ) : (
+        ) : isPreview ? (
           <BrandMark variant="full" size="xl" align="center" priority />
+        ) : (
+          <h1 className="text-2xl font-bold text-primary">{businessName}</h1>
         )}
       </div>
 

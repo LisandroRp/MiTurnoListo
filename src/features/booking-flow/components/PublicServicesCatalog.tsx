@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { FiArrowRight, FiChevronDown, FiClock, FiSearch, FiUserCheck, FiUsers } from "react-icons/fi";
 
 import { PublicBusinessHeader } from "@/features/booking-flow/components/PublicBusinessHeader";
-import { BrandMark } from "@/components/composed/BrandMark";
+import { PublicBrandFooter } from "@/features/booking-flow/components/PublicBrandFooter";
 import { FormattedText } from "@/components/ui/FormattedText";
 import { Card } from "@/components/ui/Card";
 import { SelectField } from "@/components/ui/SelectField";
@@ -81,73 +81,68 @@ export function PublicServicesCatalog({ businessId }: PublicServicesCatalogProps
   }, [businessId]);
 
   return (
-    <main className={cx(`theme-${theme} text-primary`, "min-h-screen bg-page px-4 py-8 sm:px-6 lg:px-8")}>
-      <div className="mx-auto grid max-w-7xl gap-8">
-        {isLoading ? (
-          <div className="relative min-h-screen">
-            <Link href="/" className="hidden absolute left-0 top-0 md:block" aria-label="Ir al inicio">
-              <BrandMark variant="full" size="md" />
-            </Link>
-            <Link href="/" className="absolute left-0 top-0 md:hidden" aria-label="Ir al inicio">
-              <BrandMark variant="compact" size="md" />
-            </Link>
+    <div className={cx(`theme-${theme} text-primary`, "flex min-h-screen flex-col bg-page")}>
+      <main className="flex flex-1 flex-col px-4 pt-8 pb-16 sm:px-6 lg:px-8">
+        <div className={cx("mx-auto grid w-full max-w-7xl gap-8", isLoading && "flex-1")}>
+          {isLoading ? (
             <LoadingState title={messages.publicServices.loadingTitle} dotCount={loadingDotCount} />
-          </div>
-        ) : (
-          <PublicBusinessHeader
-            catalogHref={`/${businessSlug}`}
-            businessName={payload?.businessName ?? messages.appName}
-            logoUrl={payload?.publicLogoUrl}
-            description={payload?.publicDescription}
-            address={payload?.address}
-            openingHours={payload?.publicOpeningHours}
-          />
-        )}
+          ) : (
+            <PublicBusinessHeader
+              catalogHref={`/${businessSlug}`}
+              businessName={payload?.businessName ?? messages.appName}
+              logoUrl={payload?.publicLogoUrl}
+              description={payload?.publicDescription}
+              address={payload?.address}
+              openingHours={payload?.publicOpeningHours}
+            />
+          )}
 
-        {isLoading ? null : errorMessage ? (
-          <StateCard title={messages.publicServices.loadError} description={errorMessage} />
-        ) : payload && payload.services.length > 0 ? (
-          <>
-            <div className="grid gap-4">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <h2 className="text-xl font-bold text-primary sm:text-2xl">{messages.publicServices.servicesTitle}</h2>
-                <p className="text-sm text-muted" aria-live="polite">{filteredServices.length} {messages.publicServices.resultsLabel}</p>
+          {isLoading ? null : errorMessage ? (
+            <StateCard title={messages.publicServices.loadError} description={errorMessage} />
+          ) : payload && payload.services.length > 0 ? (
+            <>
+              <div className="grid gap-4">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <h2 className="text-xl font-bold text-primary sm:text-2xl">{messages.publicServices.servicesTitle}</h2>
+                  <p className="text-sm text-muted" aria-live="polite">{filteredServices.length} {messages.publicServices.resultsLabel}</p>
+                </div>
+                <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_18rem]">
+                  <TextField
+                    label={messages.publicServices.searchLabel}
+                    prefix={<FiSearch aria-hidden="true" />}
+                    placeholder={messages.publicServices.searchPlaceholder}
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                  />
+                  <SelectField
+                    label={messages.publicServices.professionalFilter}
+                    value={professionalFilter}
+                    onChange={(event) => setProfessionalFilter(event.target.value)}
+                    options={[
+                      { value: "", label: messages.publicServices.allProfessionals },
+                      ...professionalNames.map((name) => ({ value: name, label: name }))
+                    ]}
+                  />
+                </div>
               </div>
-              <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_18rem]">
-                <TextField
-                  label={messages.publicServices.searchLabel}
-                  prefix={<FiSearch aria-hidden="true" />}
-                  placeholder={messages.publicServices.searchPlaceholder}
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                />
-                <SelectField
-                  label={messages.publicServices.professionalFilter}
-                  value={professionalFilter}
-                  onChange={(event) => setProfessionalFilter(event.target.value)}
-                  options={[
-                    { value: "", label: messages.publicServices.allProfessionals },
-                    ...professionalNames.map((name) => ({ value: name, label: name }))
-                  ]}
-                />
-              </div>
-            </div>
 
-            {filteredServices.length > 0 ? (
-              <section className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {filteredServices.map((service) => (
-                  <PublicServiceCard key={service.id} businessSlug={businessSlug} messages={messages} service={service} />
-                ))}
-              </section>
-            ) : (
-              <StateCard title={messages.publicServices.noSearchResultsTitle} description={messages.publicServices.noSearchResultsDescription} />
-            )}
-          </>
-        ) : (
-          <StateCard title={messages.publicServices.emptyTitle} description={messages.publicServices.emptyDescription} />
-        )}
-      </div>
-    </main>
+              {filteredServices.length > 0 ? (
+                <section className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {filteredServices.map((service) => (
+                    <PublicServiceCard key={service.id} businessSlug={businessSlug} messages={messages} service={service} />
+                  ))}
+                </section>
+              ) : (
+                <StateCard title={messages.publicServices.noSearchResultsTitle} description={messages.publicServices.noSearchResultsDescription} />
+              )}
+            </>
+          ) : (
+            <StateCard title={messages.publicServices.emptyTitle} description={messages.publicServices.emptyDescription} />
+          )}
+        </div>
+      </main>
+      <PublicBrandFooter />
+    </div>
   );
 }
 

@@ -28,14 +28,25 @@ const businessHeader = loadComponent("./PublicBusinessHeader.tsx", {
   "@/components/composed/BrandMark": { BrandMark: () => null }
 });
 
-function render(publicDescription, publicLogoUrl = "") {
+const publicBrandFooter = loadComponent("./PublicBrandFooter.tsx", {
+  "next/link": { default: ({ children, ...props }) => createElement("a", props, children) },
+  "@/components/composed/BrandMark": {
+    BrandMark: ({ variant, size }) => createElement("img", { alt: "MiTurnoListo", "data-variant": variant, "data-size": size })
+  }
+});
+const bookingShell = loadComponent("./BookingFlow/layout/BookingShell.tsx", {
+  "@/components/ui/utils": { cx: (...values) => values.filter(Boolean).join(" ") },
+  "@/features/booking-flow/components/PublicBrandFooter": publicBrandFooter
+});
+
+function render(publicDescription, publicLogoUrl = "", { loading = false, error = "" } = {}) {
   let cursor = 0;
   const payload = { publicDescription, publicLogoUrl, businessName: "Clinic", address: "Example address", publicOpeningHours: "9 to 18", services: [], theme: "blue" };
   const modules = {
     "@/features/booking-flow/components/PublicBusinessHeader": businessHeader,
-    react: { ...require("react"), useEffect: () => {}, useState: (initial) => [cursor++ === 0 ? payload : cursor === 2 ? false : initial, () => {}] },
+    react: { ...require("react"), useEffect: () => {}, useState: (initial) => [cursor++ === 0 ? payload : cursor === 2 ? loading : cursor === 3 ? error : initial, () => {}] },
     "next/link": { default: ({ children, ...props }) => createElement("a", props, children) },
-    "@/components/composed/BrandMark": { BrandMark: () => null },
+    "@/features/booking-flow/components/PublicBrandFooter": publicBrandFooter,
     "@/components/ui/FormattedText": formattedText,
     "@/components/ui/Card": { Card: ({ children }) => createElement("section", null, children) },
     "@/components/ui/TextField": { TextField: () => null },
@@ -49,6 +60,25 @@ function render(publicDescription, publicLogoUrl = "") {
   };
   return renderToStaticMarkup(createElement(loadComponent("./PublicServicesCatalog.tsx", modules).PublicServicesCatalog, { businessId: "business" }));
 }
+
+test("catalog places a single full brand mark in a distinct footer across public states", () => {
+  for (const state of [{}, { loading: true }, { error: "Unavailable" }]) {
+    const html = render("Description", "https://example.com/logo.webp", state);
+    assert.match(html, /<main[^>]*pb-16/);
+    assert.match(html, /<\/main><footer[^>]*justify-end[^>]*bg-shell/);
+    assert.doesNotMatch(html, /<footer[^>]*\bborder(?:-|\b)/);
+    assert.match(html, /<footer[^>]*>[\s\S]*<a href="\/"[^>]*><span>Powered by<\/span><img[^>]*alt="MiTurnoListo"[^>]*data-variant="full"[^>]*data-size="sm"/);
+    assert.equal((html.match(/alt="MiTurnoListo"/g) ?? []).length, 1);
+    if (!state.loading) assert.match(html, /<header[^>]*>[\s\S]*alt="Clinic"[\s\S]*<\/header>/);
+  }
+});
+
+test("booking shell shows the same footer after public booking content and omits it in preview", () => {
+  const renderShell = (mode) => renderToStaticMarkup(createElement(bookingShell.BookingShell, { mode }, createElement("section", null, "Booking content")));
+  const html = renderShell("public");
+  assert.match(html, /Booking content[\s\S]*<\/main><footer[\s\S]*Powered by[\s\S]*data-variant="full"/);
+  assert.doesNotMatch(renderShell("preview"), /<footer|Powered by/);
+});
 
 test("public catalog shows the business description before address and hours with line breaks", () => {
   for (const logo of ["", "https://example.com/logo.webp"]) {
@@ -147,7 +177,7 @@ function interactiveCatalog() {
     react,
     "next/link": { default: "a" },
     "@/features/booking-flow/components/PublicBusinessHeader": { PublicBusinessHeader: () => null },
-    "@/components/composed/BrandMark": { BrandMark: () => null },
+    "@/features/booking-flow/components/PublicBrandFooter": publicBrandFooter,
     "@/components/ui/FormattedText": formattedText,
     "@/components/ui/Card": { Card: "section" },
     "@/components/ui/TextField": { TextField: "search" },

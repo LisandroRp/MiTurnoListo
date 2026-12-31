@@ -80,6 +80,7 @@ test("catalog cards hide prices only for services with the visibility option ena
     modules["next/link"] = { default: ({ children, ...props }) => createElement("a", props, children) };
     modules["@/features/booking-flow/components/PublicBrandFooter"] = { PublicBrandFooter: () => null };
     modules["@/features/booking-flow/components/PublicBusinessHeader"] = { PublicBusinessHeader: () => null };
+    modules["@/components/ui/PointerTiltCard"] = { PointerTiltCard: modules["@/components/ui/Card"].Card };
     modules["@/components/ui/TextField"] = { TextField: () => null };
     modules["@/components/ui/SelectField"] = { SelectField: () => null };
     modules["@/components/ui/utils"] = { cx: (...values) => values.filter(Boolean).join(" ") };

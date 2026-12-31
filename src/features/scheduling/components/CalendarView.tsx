@@ -64,6 +64,7 @@ type CalendarViewProps = {
   services: Service[];
   appointments: Appointment[];
   businessDayBlocks: BusinessDayBlock[];
+  timeZone?: string;
   subscriptionTier: string;
   mode: CalendarMode;
   focusedDate: string;
@@ -95,6 +96,7 @@ export function CalendarView({
   appointments,
   businessDayBlocks,
   subscriptionTier,
+  timeZone,
   mode,
   focusedDate,
   selectedEmployeeIds,
@@ -124,7 +126,7 @@ export function CalendarView({
     selectableEmployeeIds.has(appointment.employeeId) &&
     selectedEmployeeIds.includes(appointment.employeeId)
   ));
-  const monthlyAppointmentUsage = getMonthlyAppointmentUsage(appointments);
+  const monthlyAppointmentUsage = getMonthlyAppointmentUsage(appointments, new Date(), timeZone);
   const shouldShowFreeLimit = isFreePlan(subscriptionTier);
   const hasReachedFreeLimit = hasReachedFreeMonthlyAppointmentLimit(monthlyAppointmentUsage);
   const weekDates = getWeekDates(safeFocusedDate);

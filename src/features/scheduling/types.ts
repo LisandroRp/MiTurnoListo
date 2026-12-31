@@ -96,6 +96,7 @@ export type SpecialAvailability = {
 
 export type Service = {
   specialAvailability?: SpecialAvailability[];
+  inheritEmployeeHours?: boolean;
   hidePricePublicly?: boolean;
   id: string;
   publicSlug: string;
@@ -144,6 +145,7 @@ export type Profile = {
   referralSummary: ReferralSummary;
   businessName: string;
   businessSlug: string;
+  timeZone?: string;
   address: string;
   publicDescription: string;
   publicLogoUrl: string;

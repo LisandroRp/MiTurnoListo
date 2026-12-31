@@ -26,6 +26,7 @@ export default function HomeSectionPage() {
       metrics={dashboardMetrics}
       employees={employees}
       services={services}
+      timeZone={profile.timeZone}
       subscriptionTier={profile.subscriptionTier}
       appointments={appointments}
       businessId={businessId}

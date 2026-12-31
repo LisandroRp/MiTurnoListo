@@ -8,6 +8,7 @@ import { Messages } from "@/features/scheduling/i18n/messages";
 export function DateTimeStep({
   messages,
   locale,
+  fullMonth,
   monthDate,
   slots,
   selectedSlotDate,
@@ -19,6 +20,7 @@ export function DateTimeStep({
   messages: Messages;
   locale: string;
   selectedEmployee: string;
+  fullMonth: boolean;
   monthDate: Date;
   slots: ReturnType<typeof getAvailableSlotsForEmployee>;
   selectedSlotDate: string | null;
@@ -31,7 +33,7 @@ export function DateTimeStep({
     <div className="grid gap-4">
       {slots.length === 0 ? (
         <Card>
-          <p className="text-sm font-semibold text-muted">{messages.bookingFlow.noDatesAvailable}</p>
+          <p className="text-sm font-semibold text-muted">{fullMonth ? messages.services.fullMonth : messages.bookingFlow.noDatesAvailable}</p>
         </Card>
       ) : null}
       <AvailabilityCalendar

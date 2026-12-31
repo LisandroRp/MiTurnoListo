@@ -6,7 +6,7 @@ import {
   getAvailableSlotsForEmployee,
   sanitizePublicDayBlocks
 } from "@/features/booking-flow/utils/booking";
-import { freePlanLimits, getPlanLimitMessage, getCurrentMonthRange, hasReachedFreeMonthlyAppointmentLimit, isFreePlan } from "@/features/scheduling/plan-limits";
+import { freePlanLimits, getPlanLimitMessage } from "@/features/scheduling/plan-limits";
 import { buildCustomFieldResponses } from "@/features/scheduling/service-custom-fields";
 import { AppointmentStatus, PaymentMethod, ServiceAddon } from "@/features/scheduling/types";
 import { sendBookingCreatedEmails } from "@/lib/email/booking-emails";
@@ -21,7 +21,7 @@ import {
   mapPaymentSettings,
   mapServices
 } from "@/lib/networking/mappers/scheduling";
-import { buildIsoInTimeZone, formatDateForTimeZone } from "@/lib/networking/utils/date-time";
+import { businessClock, buildIsoInTimeZone, formatDateForTimeZone } from "@/lib/networking/utils/date-time";
 import { notifyPlanLimitReached } from "@/lib/notifications/plan-limits";
 import { reconcileExpiredReferralTierForBusiness } from "@/lib/referrals";
 import { isUuid } from "@/lib/slugs";
@@ -59,8 +59,6 @@ export async function GET(request: NextRequest, context: RouteContext) {
     serviceEmployeesResult,
     serviceAvailabilityResult,
     employeesResult,
-    employeeAvailabilityResult,
-    appointmentsResult,
     businessDayBlockResult,
     paymentSettingsResult,
     serviceAddonsResult
@@ -94,14 +92,6 @@ export async function GET(request: NextRequest, context: RouteContext) {
       .eq("is_public", true)
       .order("name", { ascending: true }),
     supabase
-      .from("employee_weekly_availability")
-      .select("id, employee_id, weekday, start_time, end_time"),
-    supabase
-      .from("appointments")
-      .select("id, service_id, employee_id, starts_at, ends_at, status, appointment_status, payment_status, source, total_amount, selected_payment_method, refunded_at, party_size, customer_name_snapshot, customer_email_snapshot, customer_phone_snapshot, custom_field_responses")
-      .eq("business_id", businessId)
-      .in("status", ["pending", "confirmed"] satisfies AppointmentStatus[]),
-    supabase
       .from("business_day_blocks")
       .select("id, starts_on, ends_on, reason, employee_id, start_time, end_time")
       .eq("business_id", businessId)
@@ -126,8 +116,6 @@ export async function GET(request: NextRequest, context: RouteContext) {
     serviceEmployeesResult.error ||
     serviceAvailabilityResult.error ||
     employeesResult.error ||
-    employeeAvailabilityResult.error ||
-    appointmentsResult.error ||
     businessDayBlockResult.error ||
     paymentSettingsResult.error ||
     serviceAddonsResult.error
@@ -163,14 +151,28 @@ export async function GET(request: NextRequest, context: RouteContext) {
       .filter((employee) => assignedEmployeeIds.includes(employee.id) && (!publicPlanAccess || publicPlanAccess.employeeIds.has(employee.id)))
       .map((employee) => employee.id)
   );
-  const employees = mapEmployees(
-    (employeesResult.data ?? []).filter((employee) => availableEmployeeIds.has(employee.id)),
-    (employeeAvailabilityResult.data ?? []).filter((row) => availableEmployeeIds.has(row.employee_id))
-  );
-
-  if (employees.length === 0) {
+  if (!availableEmployeeIds.size) {
     return getUnavailableBookingResponse(supabase, businessId, "NO_VISIBLE_EMPLOYEES");
   }
+  const [employeeAvailabilityResult, appointmentsResult, fullMonths] = await Promise.all([
+    supabase.from("employee_weekly_availability")
+      .select("id, employee_id, weekday, start_time, end_time")
+      .in("employee_id", [...availableEmployeeIds]),
+    supabase
+      .from("appointments")
+      .select("id, service_id, employee_id, starts_at, ends_at, status, appointment_status, payment_status, source, total_amount, selected_payment_method, refunded_at, party_size, customer_name_snapshot, customer_email_snapshot, customer_phone_snapshot, custom_field_responses")
+      .eq("business_id", businessId)
+      .in("employee_id", [...availableEmployeeIds])
+      .in("status", ["pending", "confirmed"] satisfies AppointmentStatus[]),
+    supabase.rpc("full_public_booking_months", { p_business_id: businessId })
+  ]);
+  if (employeeAvailabilityResult.error || appointmentsResult.error || fullMonths.error) {
+    return NextResponse.json({ error: "Unable to load booking data." }, { status: 500 });
+  }
+  const employees = mapEmployees(
+    (employeesResult.data ?? []).filter((employee) => availableEmployeeIds.has(employee.id)),
+    employeeAvailabilityResult.data ?? []
+  );
 
   const serviceModel = mapServices(
     [service],
@@ -182,7 +184,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
       .filter((opening) => opening.employeeIds.length > 0)
   )[0];
   const appointments = mapAppointments(
-    (appointmentsResult.data ?? []).filter((appointment) => availableEmployeeIds.has(appointment.employee_id)),
+    appointmentsResult.data ?? [],
     businessResult.data.timezone
   ).map((appointment) => ({
     ...appointment,
@@ -197,6 +199,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
   return NextResponse.json({
     appointments,
+    timeZone: businessResult.data.timezone,
+    fullMonths: fullMonths.data ?? [],
     address: businessResult.data.address ?? "",
     businessName: businessResult.data.name,
     businessDayBlocks: sanitizePublicDayBlocks(businessDayBlocks),
@@ -291,8 +295,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       fullName: payload.customer.fullName.trim(),
       phone: payload.customer.phone.trim()
     };
-    const startsAt = buildIsoInTimeZone(payload.slot.date, payload.slot.startTime, payload.timeZone);
-    const endsAt = buildIsoInTimeZone(payload.slot.date, payload.slot.endTime, payload.timeZone);
+
     const { data: service, error: serviceError } = await resolvePublicBookingService({
       businessKey,
       requirePublic: true,
@@ -381,10 +384,14 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Unable to validate the booking." }, { status: 500 });
     }
 
+    const timeZone = businessResult.data.timezone;
+    const startsAt = buildIsoInTimeZone(payload.slot.date, payload.slot.startTime, timeZone);
+    const endsAt = buildIsoInTimeZone(payload.slot.date, payload.slot.endTime, timeZone);
     const limitResult = await getMonthlyAppointmentLimitStatus(
       supabase,
       service.business_id,
-      businessResult.data.subscription_tier
+      businessResult.data.subscription_tier,
+      { date: payload.slot.date, timeZone }
     );
 
     if ("response" in limitResult) {
@@ -439,7 +446,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const requestedPaymentOption = mapPaymentMethodToOption(payload.paymentMethod);
 
     if (!availablePaymentOptions.includes(requestedPaymentOption)) {
-      return NextResponse.json({ error: "The selected payment method is not available for this service." }, { status: 400 });
+      return NextResponse.json({ error: "Este medio de pago ya no está disponible. Elegí otro." }, { status: 400 });
     }
 
     const availableSlots = getAvailableSlotsForEmployee(
@@ -448,7 +455,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       appointments,
       new Date(`${payload.slot.date}T12:00:00`),
       payload.partySize,
-      new Date(),
+      businessClock(timeZone),
       businessDayBlocks
     );
     const selectedSlot = availableSlots.find((slot) => (
@@ -502,7 +509,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       const accessToken = paymentSettingsResult.data?.mercadopago_access_token?.trim();
 
       if (!accessToken) {
-        return NextResponse.json({ error: "Mercado Pago is not configured for this business." }, { status: 409 });
+        return NextResponse.json({ error: "Mercado Pago no está disponible en este momento." }, { status: 409 });
       }
 
       const checkoutAmount = depositAmount > 0 ? depositAmount : totalAmount;
@@ -624,7 +631,7 @@ async function resolvePublicBookingService({
   serviceKey: string;
   supabase: ReturnType<typeof getSupabaseAdminClient>;
 }) {
-  const selectColumns = "id, public_slug, business_id, name, description, price_amount, deposit_amount, duration_minutes, capacity, reservation_lead_minutes, cancellation_lead_minutes, payment_mode, is_public, is_active, hide_price_publicly, custom_fields";
+  const selectColumns = "id, public_slug, business_id, name, description, price_amount, deposit_amount, duration_minutes, capacity, reservation_lead_minutes, cancellation_lead_minutes, payment_mode, is_public, is_active, hide_price_publicly, inherit_employee_hours, custom_fields";
 
   if (businessKey) {
     const { data: business, error: businessError } = await supabase
@@ -758,7 +765,8 @@ function mapPaymentMethodToOption(paymentMethod: Exclude<PaymentMethod, "mixed">
 async function getMonthlyAppointmentLimitStatus(
   supabase: ReturnType<typeof getSupabaseAdminClient>,
   businessId: string,
-  subscriptionTier: string
+  subscriptionTier: string,
+  slot?: { date: string; timeZone: string }
 ) {
   let currentTier: string;
 
@@ -770,15 +778,22 @@ async function getMonthlyAppointmentLimitStatus(
     };
   }
 
-  if (!isFreePlan(currentTier)) {
+  const limit = currentTier === "free" ? freePlanLimits.monthlyAppointments : currentTier === "pro" ? 150 : null;
+  if (!slot || !limit) {
     return { canBook: true, currentTier };
   }
 
-  const { start, end } = getCurrentMonthRange();
+  const firstDay = slot.date.slice(0, 7) + "-01";
+  const nextMonth = new Date(firstDay + "T00:00:00Z");
+  nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+  const start = buildIsoInTimeZone(firstDay, "00:00", slot.timeZone);
+  const end = buildIsoInTimeZone(nextMonth.toISOString().slice(0, 10), "00:00", slot.timeZone);
   const { count, error } = await supabase
     .from("appointments")
     .select("id", { count: "exact", head: true })
     .eq("business_id", businessId)
+    .eq("source", "public")
+    .neq("status", "cancelled")
     .neq("appointment_status", "cancelled")
     .neq("appointment_status", "rescheduled")
     .gte("starts_at", start)
@@ -790,12 +805,14 @@ async function getMonthlyAppointmentLimitStatus(
     };
   }
 
-  if (hasReachedFreeMonthlyAppointmentLimit(count ?? 0)) {
-    await notifyPlanLimitReached({ businessId, limit: "monthlyAppointments" });
+  if ((count ?? 0) >= limit) {
+    if (currentTier === "free" && firstDay.slice(0, 7) === formatDateForTimeZone(new Date().toISOString(), slot.timeZone).slice(0, 7)) {
+      await notifyPlanLimitReached({ businessId, limit: "monthlyAppointments" });
+    }
 
     return {
       response: NextResponse.json(
-        { error: `Este negocio alcanzó el límite de ${freePlanLimits.monthlyAppointments} turnos mensuales.` },
+        { error: "Este negocio completó las reservas online de ese mes. Elegí otro mes." },
         { status: 402 }
       )
     };

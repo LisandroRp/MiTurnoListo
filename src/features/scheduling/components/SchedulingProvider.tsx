@@ -77,7 +77,8 @@ type SchedulingContextValue = {
   isFetching: boolean;
   isLoading: boolean;
   onboardingStep: OnboardingStep | null;
-  recordCatalogOpening: () => Promise<void>;
+  retryOnboardingStatus?: () => void;
+  completeWhatsAppSetup: () => Promise<void>;
   loadError: string | null;
   messages: Messages;
   paymentSettings: BusinessPaymentSettings;
@@ -223,7 +224,7 @@ export function SchedulingProvider({ children, subscriptionPrices }: { children:
     isSnapshotScopePending
   });
   const [onboardingRevision, setOnboardingRevision] = useState(0);
-  const { step: onboardingStep, recordCatalogOpening } = useCatalogOnboarding(
+  const { step: onboardingStep, retryOnboardingStatus, completeWhatsAppSetup } = useCatalogOnboarding(
     businessId, authUserId, onboardingRevision
   );
 
@@ -992,7 +993,8 @@ export function SchedulingProvider({ children, subscriptionPrices }: { children:
         isFetching,
         isLoading: isWorkspaceLoading,
         onboardingStep,
-        recordCatalogOpening,
+        retryOnboardingStatus,
+        completeWhatsAppSetup,
         loadError,
         messages: copy,
         paymentSettings,

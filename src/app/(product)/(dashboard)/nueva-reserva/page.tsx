@@ -1,5 +1,6 @@
 "use client";
 
+import { businessClock } from "@/lib/networking/utils/date-time";
 import { useState } from "react";
 import { FiArrowLeft, FiPlusCircle, FiSearch } from "react-icons/fi";
 
@@ -35,7 +36,7 @@ export default function NewBookingPreviewPage() {
       service.employeeIds.includes(employee.id)
     ));
 
-    return hasAvailableBookingSlots(service, assignedEmployees, appointments, businessDayBlocks);
+    return hasAvailableBookingSlots(service, assignedEmployees, appointments, businessDayBlocks, profile.timeZone);
   });
   const [searchTerm, setSearchTerm] = useState("");
   const [requestedServiceId, setRequestedServiceId] = useState("");
@@ -128,6 +129,7 @@ export default function NewBookingPreviewPage() {
       )}
 
       <WalkInAppointmentModal
+        timeZone={profile.timeZone}
         businessId={businessId}
         employees={employees}
         isOpen={isWalkInModalOpen}
@@ -145,9 +147,10 @@ function hasAvailableBookingSlots(
   service: Parameters<typeof getAvailableSlotsForEmployees>[0],
   employees: Parameters<typeof getAvailableSlotsForEmployees>[1],
   appointments: Parameters<typeof getAvailableSlotsForEmployees>[2],
-  businessDayBlocks: Parameters<typeof getAvailableSlotsForEmployees>[6]
+  businessDayBlocks: Parameters<typeof getAvailableSlotsForEmployees>[6],
+  timeZone?: string
 ) {
-  const now = new Date();
+  const now = timeZone ? businessClock(timeZone) : new Date();
   const monthsToCheck = [0, 1, 2];
 
   return monthsToCheck.some((monthOffset) => {

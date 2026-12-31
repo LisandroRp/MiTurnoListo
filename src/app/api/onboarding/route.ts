@@ -9,7 +9,7 @@ function status(step: OnboardingStatus["step"]) {
   });
 }
 
-async function handleOnboarding(request: NextRequest, recordOpening: boolean) {
+async function handleOnboarding(request: NextRequest, completeSetup: boolean) {
   const businessId = request.nextUrl.searchParams.get("businessId")?.trim();
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
   if (!token) return NextResponse.json({ error: "Missing authorization token." }, { status: 401 });
@@ -32,7 +32,7 @@ async function handleOnboarding(request: NextRequest, recordOpening: boolean) {
     if (business.data.onboarding_completed_at) return status("complete");
 
     const [appointments, professionals, services] = await Promise.all([
-      supabase.from("appointments").select("id").eq("business_id", businessId).limit(1),
+      supabase.from("appointments").select("id").eq("business_id", businessId).eq("source", "public").limit(1),
       supabase.from("employees").select("is_public").eq("business_id", businessId)
         .eq("is_active", true).order("is_public", { ascending: false, nullsFirst: false }).limit(1),
       supabase.from("services").select("id").eq("business_id", businessId).eq("is_active", true).limit(1)
@@ -44,12 +44,13 @@ async function handleOnboarding(request: NextRequest, recordOpening: boolean) {
     const professional = professionals.data?.[0];
     const hasService = Boolean(services.data?.length);
     if (!appointments.data?.length) {
-      if (!professional) return recordOpening ? prerequisitesMissing() : status("professional");
+      if (!professional) return completeSetup ? prerequisitesMissing() : status("professional");
+      if (!professional.is_public) return completeSetup ? prerequisitesMissing() : status("enable-professional");
       if (!hasService) {
-        if (recordOpening) return prerequisitesMissing();
-        return status(professional.is_public ? "service" : "enable-professional");
+        if (completeSetup) return prerequisitesMissing();
+        return status("service");
       }
-      if (!recordOpening) return status("catalog");
+      if (!completeSetup) return status("catalog");
     }
 
     const completion = await supabase.from("businesses")

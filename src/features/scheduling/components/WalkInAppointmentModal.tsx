@@ -15,9 +15,11 @@ import { Messages } from "@/features/scheduling/i18n/messages";
 import { getPlanIncludedIds } from "@/features/scheduling/plan-limits";
 import { SubscriptionTier } from "@/features/scheduling/types";
 import { formatCurrency } from "@/features/scheduling/utils/format";
+import { businessClock } from "@/lib/networking/utils/date-time";
 import { getCustomers } from "@/lib/networking/endpoints/customers";
 
 type WalkInAppointmentModalProps = {
+  timeZone?: string;
   businessId: string | null;
   employees: Employee[];
   isOpen: boolean;
@@ -32,6 +34,7 @@ const walkInCustomerName = "Sobreturno";
 
 export function WalkInAppointmentModal({
   businessId,
+  timeZone,
   employees,
   isOpen,
   messages,
@@ -135,7 +138,7 @@ export function WalkInAppointmentModal({
     setIsSaving(true);
 
     try {
-      const start = new Date();
+      const start = timeZone ? businessClock(timeZone) : new Date();
       const end = new Date(start.getTime() + selectedService.durationMinutes * 60 * 1000);
       const didCreate = await onCreateAppointment({
         id: globalThis.crypto.randomUUID(),

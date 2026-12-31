@@ -38,9 +38,10 @@ export function SummaryStep({
           value={draft.selectedSlot ? formatLongDate(draft.selectedSlot.date, locale) : "-"}
         />
         <SummaryRow
-          label={messages.bookingFlow.summary.time}
+          label={draft.selectedSlot?.localTime ? messages.services.businessTime : messages.bookingFlow.summary.time}
           value={draft.selectedSlot ? `${draft.selectedSlot.startTime} - ${draft.selectedSlot.endTime}` : "-"}
         />
+        {draft.selectedSlot?.localTime && <SummaryRow label={messages.services.localTime} value={draft.selectedSlot.localTime} />}
         {!service.hidePricePublicly ? <SummaryRow label={messages.bookingFlow.basePrice} value={formatCurrency(service.price)} /> : null}
         {selectedAddons.length > 0 ? (
           selectedAddons.map((addon) => (

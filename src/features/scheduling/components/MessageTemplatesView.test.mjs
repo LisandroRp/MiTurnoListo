@@ -33,7 +33,7 @@ function harness({ failLoad = false, failSave = false, failCopy = false, props =
       deleteMessageTemplate: async (businessId, id) => { deleted.push({ businessId, id }); }
     }
   };
-  for (const component of ["Button", "Card", "Modal", "SelectField", "TextAreaField", "TextField"]) modules[`@/components/ui/${component}`] = { [component]: component };
+  for (const component of ["Button", "Card", "Modal", "SegmentedControl", "SelectField", "TextAreaField", "TextField"]) modules[`@/components/ui/${component}`] = { [component]: component };
   modules["@/components/composed/SectionHeader"] = { SectionHeader: "SectionHeader" };
   const loaded = new Module(url.pathname);
   loaded.filename = url.pathname;
@@ -63,6 +63,82 @@ function harness({ failLoad = false, failSave = false, failCopy = false, props =
     }
   };
 }
+
+test("switching WhatsApp guides preserves the draft and only shares the rendered text on demand", async (context) => {
+  const app = harness();
+  try {
+    const open = context.mock.fn();
+    window.open = open;
+    await app.load();
+    const steps = () => app.nodes().filter((node) => node.type === "h3").map((node) => node.props.children);
+    assert.equal(app.find("SegmentedControl").props.value, "personal");
+    assert.deepEqual(steps(), ["Personalizá el mensaje", "Abrí WhatsApp", "Elegí a quién enviarlo"]);
+    assert.equal(app.find("details"), undefined);
+    const draft = "¡Hola! 👋 & #1 + {{negocio}}\n{{link}}";
+    app.find("TextAreaField").props.onChange({ target: { value: draft } });
+    app.find("SegmentedControl").props.onChange("business");
+    app.render();
+    assert.deepEqual(steps(), ["Personalizá el mensaje", "Copiá el mensaje", "Activá la respuesta automática"]);
+    assert.ok(app.find("details"));
+    const instructions = app.find("details").props.children[1].props.children[0].props.children;
+    assert.deepEqual(instructions.map((item) => {
+      const option = item.props.children[1];
+      assert.equal(option.type, "strong");
+      return option.props.children;
+    }), ["Herramientas → Mensaje de ausencia", "Enviar mensaje de ausencia", "Mensaje de ausencia",
+      "Programar → Enviar siempre", "Destinatarios → Todos", "Guardar"]);
+    assert.equal(app.find("TextAreaField").props.value, draft);
+    assert.equal(open.mock.callCount(), 0);
+    app.button("Compartir por WhatsApp").props.onClick();
+    const [url, target, features] = open.mock.calls[0].arguments;
+    const link = new URL(url);
+    assert.equal(link.origin, "https://wa.me");
+    assert.deepEqual([...link.searchParams], [["text", "¡Hola! 👋 & #1 + My clinic\nhttps://example.com/my-clinic"]]);
+    assert.equal(target, "_blank");
+    assert.equal(features, "noopener,noreferrer");
+    assert.equal(app.saved.length, 0);
+    app.find("SegmentedControl").props.onChange("personal");
+    app.render();
+    assert.equal(app.find("details"), undefined);
+    assert.equal(app.find("TextAreaField").props.value, draft);
+  } finally { app.close(); }
+});
+
+test("the default automatic reply copies the business and public catalog link in both languages", async () => {
+  for (const [locale, title, action, greeting] of [
+    ["es", "Bienvenida", "Copiar mensaje", "Gracias por comunicarte con"],
+    ["en", "Automatic reply", "Copy message", "Thanks for contacting"]
+  ]) {
+    const app = harness({ props: { locale } });
+    try {
+      await app.load();
+      assert.equal(app.find("TextField").props.value, title);
+      app.find("SegmentedControl").props.onChange("business");
+      app.render();
+      app.button(action).props.onClick();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.ok(app.copied[0].includes(greeting + " *My clinic*"));
+      assert.ok(app.copied[0].includes("https://example.com/my-clinic"));
+      assert.equal(app.saved.length, 0);
+    } finally { app.close(); }
+  }
+});
+
+test("sharing stays disabled for a missing slug, blank text or missing service", async (context) => {
+  for (const [businessSlug, body] of [["", "Hello"], ["clinic", "  "], ["clinic", "{{servicio}}"]]) {
+    const app = harness({ props: { locale: "en", businessSlug } });
+    try {
+      window.open = context.mock.fn();
+      await app.load();
+      app.find("TextAreaField").props.onChange({ target: { value: body } });
+      app.render();
+      const share = app.button("Share via WhatsApp");
+      assert.equal(share.props.disabled, true);
+      share.props.onClick();
+      assert.equal(window.open.mock.callCount(), 0);
+    } finally { app.close(); }
+  }
+});
 
 test("messages can be personalized, previewed, copied, saved, updated and deleted", async () => {
   const app = harness();
@@ -123,10 +199,20 @@ test("WhatsApp branding appears in the page heading, chat preview and copy actio
     assert.equal(app.find("SectionHeader").props.title, "Mensajes de WhatsApp");
     assert.equal(app.find("SectionHeader").props.icon.type, FaWhatsapp);
     assert.equal(app.nodes().filter((node) => node.type === FaWhatsapp).length, 1);
+    const preview = app.find("div", (props) => props.className?.includes("bg-chat-background"));
+    assert.ok(preview, "The chat preview should use the shared background color");
+    const styles = readFileSync(new URL("../../../app/globals.css", import.meta.url), "utf8");
+    assert.match(styles, /--color-chat-background:\s*#f6e4d3;/i);
+    const header = preview.props.children[0];
+    assert.match(header.props.className, /text-chat-heading/);
+    assert.match(header.props.children[1].props.className, /text-success/);
     const startersTitle = app.find("h2", (props) => props.children === "Para empezar");
     assert.ok(startersTitle);
     assert.equal(app.nodes().some((node) => node.props?.children === "WhatsApp"), false);
-    assert.equal(app.button("Copiar mensaje").props.icon.type, FaWhatsapp);
+    const copyButton = app.button("Copiar mensaje");
+    assert.equal(copyButton.props.variant, "solidSuccess");
+    assert.equal(copyButton.props.icon.type, FaWhatsapp);
+    assert.equal(copyButton.props.icon.props.className, "size-5");
   } finally { app.close(); }
 });
 

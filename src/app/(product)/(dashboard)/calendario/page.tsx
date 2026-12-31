@@ -36,6 +36,7 @@ export default function CalendarSectionPage() {
       services={services}
       appointments={appointments}
       businessDayBlocks={businessDayBlocks}
+      timeZone={profile.timeZone}
       subscriptionTier={profile.subscriptionTier}
       mode={calendarMode}
       focusedDate={focusedDate}

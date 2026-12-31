@@ -241,6 +241,9 @@ export function AvailabilityHourList({
                     : "border-subtle bg-input text-primary hover:-translate-y-0.5 hover:shadow-sm"
                 )}
               >
+                {slot.localTime ? (
+                  <p className="text-xs font-semibold">{messages.services.localTime} {slot.localTime} · {messages.services.businessTime}</p>
+                ) : null}
                 <p className="text-base font-bold">{slot.startTime}</p>
                 <p className={cx("mt-1 text-sm", isSelected ? "text-brand-strong/77" : "text-muted")}>
                   {slot.endTime}

@@ -87,7 +87,7 @@ export function getAvailableSlotsForEmployee(
     const exceptionalRanges = (service.specialAvailability ?? [])
       .filter((opening) => opening.serviceId === service.id && opening.date === dateKey && opening.employeeIds.includes(employee.id) && service.employeeIds.includes(employee.id))
       .map((opening) => ({ id: opening.id, start: opening.start, end: opening.end }));
-    const weeklyRanges = getOverlappingRanges(serviceRanges, employeeRanges);
+    const weeklyRanges = service.inheritEmployeeHours ? employeeRanges : getOverlappingRanges(serviceRanges, employeeRanges);
     const overlappingRanges = exceptionalRanges.length ? mergeAvailabilityRanges([...weeklyRanges, ...exceptionalRanges]) : weeklyRanges;
 
     overlappingRanges.forEach((range) => {
@@ -137,6 +137,15 @@ export function getAvailableSlotsForEmployee(
   }
 
   return dedupeSlots(slots);
+}
+
+export function resolveSlotStaff(assigned: Employee[], slot: BookingSlot | null, partySize: number, employeeId: string | null) {
+  const eligible = new Set(slot?.employeeAvailability
+    .filter((entry) => entry.remainingCapacity >= partySize)
+    .map((entry) => entry.employeeId));
+  const choices = assigned.filter((employee) => eligible.has(employee.id));
+  const selected = choices.length === 1 ? choices[0] : choices.find((employee) => employee.id === employeeId) ?? null;
+  return { choices, selected };
 }
 
 export function getAvailableSlotsForEmployees(
@@ -218,7 +227,9 @@ export function getMonthGrid(monthDate: Date) {
 }
 
 export function toDateKey(date: Date) {
-  return date.toISOString().slice(0, 10);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 export function formatMonthLabel(date: Date, locale: string) {

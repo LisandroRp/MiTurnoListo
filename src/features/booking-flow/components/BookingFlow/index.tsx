@@ -30,6 +30,7 @@ import { SummaryStep } from "@/features/booking-flow/components/BookingFlow/step
 import {
   getAvailablePaymentOptions,
   getAvailableSlotsForEmployees,
+  resolveSlotStaff,
   mapPaymentOptionToMethod
 } from "@/features/booking-flow/utils/booking";
 import { useScheduling } from "@/features/scheduling/components/SchedulingProvider";
@@ -44,7 +45,7 @@ import {
   PublicBookingUnavailableError,
   PublicBookingPayload
 } from "@/lib/networking/endpoints/public-booking";
-import { getBrowserTimeZone } from "@/lib/networking/utils/date-time";
+import { businessClock, getBrowserTimeZone, localSlotTime } from "@/lib/networking/utils/date-time";
 
 type BookingFlowProps = {
   businessKey?: string;
@@ -105,19 +106,13 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
   const localeCode = bookingLocaleMap[locale];
   const activeAddons = service?.addons.filter((addon) => addon.isActive && addon.name.trim()) ?? [];
   const activeCustomFields = service?.customFields.filter((field) => field.label.trim()).slice(0, 3) ?? [];
-  const bookingSteps = activeAddons.length > 0
-    ? bookingStepOrder
-    : bookingStepOrder.filter((step) => step !== "addons");
-  const stepItems = bookingSteps.map((step) => ({
-    id: step,
-    label: messages.bookingFlow.steps[step]
-  }));
   const selectedAddons = activeAddons.filter((addon) => draft.selectedAddonIds.includes(addon.id));
   const selectedAddonsTotal = selectedAddons.reduce((total, addon) => total + addon.price, 0);
   const bookingTotal = ((service?.price ?? 0) * draft.partySize) + selectedAddonsTotal;
 
   useEffect(() => {
     if (isPreview) {
+      setMonthDate(businessClock(profile.timeZone ?? getBrowserTimeZone()));
       setPublicPayload(null);
       setPublicError(null);
       setIsServiceUnavailable(false);
@@ -146,6 +141,7 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
         }
 
         setPublicPayload(payload);
+        setMonthDate(businessClock(payload.timeZone));
       })
       .catch((error) => {
         if (!isActive) {
@@ -174,14 +170,25 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
     return () => {
       isActive = false;
     };
-  }, [businessKey, isPreview, serviceId]);
+  }, [businessKey, isPreview, serviceId, profile.timeZone]);
 
   const assignedEmployees = service
     ? employees.filter((employee) => !employee.isArchived && employee.isVisible && service.employeeIds.includes(employee.id))
     : [];
-  const availableSlots = service
-    ? getAvailableSlotsForEmployees(service, assignedEmployees, appointments, monthDate, draft.partySize, new Date(), businessDayBlocks)
+  const localZone = getBrowserTimeZone();
+  const businessZone = (isPreview ? profile.timeZone : publicPayload?.timeZone) ?? localZone;
+  const monthKey = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, "0")}`;
+  const fullMonth = publicPayload?.fullMonths.includes(monthKey) ?? false;
+  const availableSlots = service && !fullMonth
+    ? getAvailableSlotsForEmployees(service, assignedEmployees, appointments, monthDate, draft.partySize, businessClock(businessZone), businessDayBlocks)
     : [];
+  if (businessZone !== localZone) {
+    for (const slot of availableSlots) {
+      if (slot.date === selectedDate || slot.date === draft.selectedSlot?.date) {
+        slot.localTime = localSlotTime(slot.date, slot.startTime, businessZone, localZone);
+      }
+    }
+  }
   const selectedSlot = draft.selectedSlot
     ? availableSlots.find((slot) => (
         slot.date === draft.selectedSlot?.date &&
@@ -189,15 +196,14 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
         slot.endTime === draft.selectedSlot?.endTime
       )) ?? null
     : null;
-  const selectableEmployeeIds = new Set(
-    selectedSlot?.employeeAvailability
-      .filter((availability) => availability.remainingCapacity >= draft.partySize)
-      .map((availability) => availability.employeeId) ?? []
-  );
-  const selectableEmployees = selectedSlot
-    ? assignedEmployees.filter((employee) => selectableEmployeeIds.has(employee.id))
-    : [];
-  const selectedEmployee = selectableEmployees.find((employee) => employee.id === draft.employeeId) ?? null;
+  const { choices: selectableEmployees, selected: selectedEmployee } =
+    resolveSlotStaff(assignedEmployees, selectedSlot, draft.partySize, draft.employeeId);
+  const selectedEmployeeId = selectedEmployee?.id ?? null;
+  const bookingSteps = bookingStepOrder.filter((step) => step !== "addons" || activeAddons.length > 0);
+  const stepItems = bookingSteps.map((step) => ({
+    id: step,
+    label: messages.bookingFlow.steps[step]
+  }));
   const availablePaymentOptions = service ? getAvailablePaymentOptions(service, paymentSettings) : [];
   const selectedPaymentOption = draft.paymentOption && availablePaymentOptions.includes(draft.paymentOption)
     ? draft.paymentOption
@@ -264,7 +270,7 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
   if (!isPreview && publicError) {
     return (
       <BookingShell className="place-items-center" theme={theme} mode={mode}>
-        <StateCard title={copy.loadErrorTitle} />
+        <StateCard title={copy.loadErrorTitle} description={copy.retryLoading} />
       </BookingShell>
     );
   }
@@ -325,10 +331,18 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
     );
   }
 
+  if (!availablePaymentOptions.length) {
+    return (
+      <BookingShell className="place-items-center" theme={theme} mode={mode}>
+        <StateCard title={copy.paymentUnavailable} />
+      </BookingShell>
+    );
+  }
+
   function goToNextStep() {
     const nextValidationMessage = getStepValidationMessage(
       currentStep,
-      { ...draft, paymentOption: selectedPaymentOption, selectedSlot },
+      { ...draft, employeeId: selectedEmployeeId, paymentOption: selectedPaymentOption, selectedSlot },
       messages,
       activeCustomFields
     );
@@ -351,7 +365,7 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
     setDraft(createInitialBookingDraft());
     setConfirmedBookingSummary(null);
     setCurrentStepIndex(0);
-    setMonthDate(new Date());
+    setMonthDate(businessClock(businessZone));
     setSelectedDate(null);
     setValidationMessage("");
     setTopToastMessage("");
@@ -441,7 +455,7 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
       setConfirmedBookingSummary(submittedSummary);
       setCurrentStepIndex(bookingSteps.length);
     } catch (error) {
-      setValidationMessage(getErrorMessage(error, copy.submitError));
+      setValidationMessage(error instanceof TypeError ? copy.retryLoading : getErrorMessage(error, copy.submitError));
     } finally {
       setIsSubmitting(false);
     }
@@ -482,6 +496,11 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
                 onPrevious={goToPreviousStep}
               />
             </DualActionSlot>
+            {selectedSlot?.localTime && currentStep !== "summary" ? (
+              <p className="text-sm font-semibold text-primary">
+                {messages.services.localTime} {selectedSlot.localTime} · {messages.services.businessTime} {selectedSlot.startTime}
+              </p>
+            ) : null}
             {validationMessage ? (
               <div className="rounded-2xl border border-danger bg-danger-soft p-4 text-sm font-semibold text-danger h-fit">
                 {validationMessage}
@@ -524,7 +543,7 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
                   employees={selectableEmployees}
                   selectedSlot={selectedSlot}
                   showRemainingCapacity={service.capacity > 1}
-                  selectedEmployeeId={draft.employeeId}
+                  selectedEmployeeId={selectedEmployeeId}
                   onSelectEmployee={(employeeId) => {
                     setDraft((current) => ({
                       ...current,
@@ -539,11 +558,16 @@ export function BookingFlow({ businessKey, serviceId, mode = "public" }: Booking
                   messages={messages}
                   locale={localeCode}
                   selectedEmployee={selectedEmployee?.name ?? ""}
+                  fullMonth={fullMonth}
                   monthDate={monthDate}
                   slots={availableSlots}
                   selectedSlotDate={selectedSlot?.date ?? selectedDate}
                   selectedSlotTime={selectedSlot?.startTime ?? null}
-                  onMonthChange={setMonthDate}
+                  onMonthChange={(month) => {
+                    setMonthDate(month);
+                    setSelectedDate(null);
+                    setDraft((current) => ({ ...current, employeeId: null, selectedSlot: null }));
+                  }}
                   onSelectDate={(date) => {
                     setSelectedDate(date);
                     setDraft((current) => (

@@ -2,7 +2,7 @@ import { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 
 import { cx } from "@/components/ui/utils";
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "success";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "success" | "solidSuccess";
 type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -18,6 +18,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   secondary: "border border-subtle bg-surface text-primary hover:bg-surface-strong",
   ghost: "text-muted hover:bg-brand-soft hover:text-primary",
   danger: "bg-danger text-on-danger hover:bg-danger-hover",
+  solidSuccess: "bg-success text-on-success shadow-sm hover:brightness-90 motion-safe:transition-[filter] motion-safe:duration-150",
   success: "bg-success text-white hover:bg-success-soft hover:text-success border border-success"
 };
 

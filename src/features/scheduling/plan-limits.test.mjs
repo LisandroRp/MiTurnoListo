@@ -56,7 +56,8 @@ test("existing included records remain editable while extra records and new reco
 test("monthly usage excludes cancelled and rescheduled appointments", () => {
   const referenceDate = new Date(2026, 9, 20);
   const appointments = [
-    { date: "2026-10-01", appointmentStatus: "scheduled" },
+    { date: "2026-10-01", appointmentStatus: "scheduled", source: "public" },
+    { date: "2026-10-02", appointmentStatus: "scheduled", source: "dashboard" },
     { date: "2026-10-15", appointmentStatus: "cancelled" },
     { date: "2026-10-16", appointmentStatus: "rescheduled" },
     { date: "2026-09-30", appointmentStatus: "scheduled" },
@@ -100,4 +101,11 @@ test("tier-specific inclusion applies PRO quotas and leaves INFINITY unrestricte
   assert.equal(getPlanIncludedIds(records, "free", "services").size, 2);
   assert.equal(getPlanIncludedIds(records, "unlimited", "services"), null);
   assert.deepEqual([...getPlanIncludedIds([...records].reverse(), "pro", "employees")], ["0", "1", "2"]);
+});
+
+test("usage follows the business month around midnight UTC", () => {
+  const now = new Date("2027-01-01T02:00:00Z");
+  const bookings = [{ date: "2026-12-31", source: "public" }];
+  assert.equal(getMonthlyAppointmentUsage(bookings, now, "America/Argentina/Buenos_Aires"), 1);
+  assert.equal(getMonthlyAppointmentUsage(bookings, now, "UTC"), 0);
 });

@@ -96,3 +96,18 @@ function formatDateParts(date: Date, timeZone: string) {
 
   return `${year}-${month}-${day}`;
 }
+
+// Calendar calculations use the establishment's wall clock.
+export function businessClock(timeZone: string, now = new Date()) {
+  const iso = now.toISOString();
+  return new Date(`${formatDateForTimeZone(iso, timeZone)}T${formatTimeForTimeZone(iso, timeZone)}:${iso.slice(17, 23)}`);
+}
+
+export function localSlotTime(date: string, time: string, businessZone: string, localZone: string) {
+  if (businessZone === localZone) return null;
+  const instant = buildIsoInTimeZone(date, time, businessZone);
+  const localDate = formatDateForTimeZone(instant, localZone);
+  const localTime = formatTimeForTimeZone(instant, localZone);
+  if (localDate !== date) return `${localDate} · ${localTime}`;
+  return localTime === time ? null : localTime;
+}

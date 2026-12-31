@@ -84,7 +84,7 @@ test("the server returns the first incomplete step and rejects premature catalog
   assert.equal(await app.step(), "catalog");
 });
 
-test("opening the catalog persists completion for a separate session and repeated openings are safe", async () => {
+test("reaching WhatsApp messages persists completion for a separate session and repeated openings are safe", async () => {
   const app = setup({ employees: [professional], services: [service] });
   assert.equal(await app.step(), "catalog");
   assert.deepEqual(await app.call("POST"), { code: 200, body: { step: "complete" } });
@@ -93,14 +93,12 @@ test("opening the catalog persists completion for a separate session and repeate
   assert.equal(app.writes.length, 1);
 });
 
-test("any existing appointment completes onboarding, including historical dashboard and public bookings", async () => {
-  for (const source of ["dashboard", "public"]) {
-    const app = setup({ appointments: [{ business_id: "business", source, appointment_status: "completed" }] });
-    assert.equal(await app.step(), "complete");
-    app.data.appointments = [];
-    assert.equal(await app.step({ token: "session-two" }), "complete");
-    assert.equal(app.writes.length, 1);
-  }
+test("only public appointments automatically retire the guide", async () => {
+  const app = setup({ appointments: [{ business_id: "business", source: "dashboard" }] });
+  assert.equal(await app.step(), "professional");
+  app.data.appointments.push({ business_id: "business", source: "public" });
+  assert.equal(await app.step(), "complete");
+  assert.equal(app.writes.length, 1);
 });
 
 test("appointments from another business do not complete onboarding", async () => {

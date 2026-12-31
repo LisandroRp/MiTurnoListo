@@ -8,7 +8,7 @@ import { hasValidServiceNumericLimits } from "@/features/scheduling/service-nume
 import { isValidServiceDescription } from "@/features/scheduling/service-description";
 import { isValidAppointmentPaymentAmount, isValidAppointmentPaymentNote } from "@/features/scheduling/appointment-payment";
 import { Appointment, BusinessDayBlock, Employee, Service, SpecialAvailability } from "@/features/scheduling/types";
-import { getVisibleResourceLimit, getPlanLimitMessage, freePlanLimits, getCurrentMonthRange, hasReachedFreeMonthlyAppointmentLimit, isFreePlan } from "@/features/scheduling/plan-limits";
+import { getVisibleResourceLimit, getPlanLimitMessage } from "@/features/scheduling/plan-limits";
 import {
   buildCustomFieldResponses,
   hasValidServiceCustomFields,
@@ -26,11 +26,10 @@ import {
   mapScheduleToAvailabilityRows,
   mapServices
 } from "@/lib/networking/mappers/scheduling";
-import { buildIsoInTimeZone, formatTodayForTimeZone } from "@/lib/networking/utils/date-time";
+import { businessClock, buildIsoInTimeZone, formatTodayForTimeZone } from "@/lib/networking/utils/date-time";
 import { getAvailableSlotsForEmployee, isTimeRangeBlocked } from "@/features/booking-flow/utils/booking";
 import { sendBookingCancelledEmails } from "@/lib/email/booking-emails";
 import { refundMercadoPagoPayment } from "@/lib/mercadopago/checkout";
-import { notifyPlanLimitReached } from "@/lib/notifications/plan-limits";
 import { isUuid, normalizeSlug } from "@/lib/slugs";
 import { reconcileExpiredReferralTierForBusiness } from "@/lib/referrals";
 
@@ -201,7 +200,6 @@ export async function POST(request: NextRequest) {
     }
 
     if (payload.action === "createAppointment") {
-      await enforceMonthlyAppointmentLimit(supabase, payload.businessId, contextResult.context);
       const publicPlanAccess = await getPlanPublicAccess(supabase, payload.businessId, contextResult.context.subscriptionTier);
 
       if (publicPlanAccess && (
@@ -211,7 +209,7 @@ export async function POST(request: NextRequest) {
         throw new Error("PLAN_LIMIT:El servicio o profesional está fuera del cupo de tu plan. Ocultá otro recurso o cambiá de plan para habilitarlo.");
       }
 
-      await createAppointment(supabase, payload.businessId, payload.appointment, payload.service, payload.timeZone, payload.addonIds ?? []);
+      await createAppointment(supabase, payload.businessId, payload.appointment, payload.service, contextResult.context.timeZone, payload.addonIds ?? []);
     }
 
     if (payload.action === "cancelAppointment") {
@@ -388,35 +386,6 @@ async function resolveResourceVisibility(
     : `PLAN_LIMIT:El plan ${label} permite hasta ${limit} servicios visibles. Ocultá otro servicio para activar este o cambiá de plan.`);
 }
 
-async function enforceMonthlyAppointmentLimit(
-  supabase: SupabaseClient,
-  businessId: string,
-  context: BusinessContext
-) {
-  if (!isFreePlan(context.subscriptionTier)) {
-    return;
-  }
-
-  const { start, end } = getCurrentMonthRange();
-  const { count, error } = await supabase
-    .from("appointments")
-    .select("id", { count: "exact", head: true })
-    .eq("business_id", businessId)
-    .neq("appointment_status", "cancelled")
-    .neq("appointment_status", "rescheduled")
-    .gte("starts_at", start)
-    .lt("starts_at", end);
-
-  if (error) {
-    throw new Error("Unable to validate monthly appointment limit.");
-  }
-
-  if (hasReachedFreeMonthlyAppointmentLimit(count ?? 0)) {
-    await notifyPlanLimitReached({ businessId, limit: "monthlyAppointments" });
-    throw new Error(`PLAN_LIMIT:El plan Free permite hasta ${freePlanLimits.monthlyAppointments} turnos por mes.`);
-  }
-}
-
 async function enforceServicePaymentConfiguration(
   supabase: SupabaseClient,
   businessId: string,
@@ -456,7 +425,7 @@ async function enforceServicePaymentConfiguration(
 }
 
 function enforceServiceScheduleConfiguration(service: Service) {
-  if (mapScheduleToAvailabilityRows(service.schedule, "service_id", service.id).length === 0) {
+  if (!service.inheritEmployeeHours && mapScheduleToAvailabilityRows(service.schedule, "service_id", service.id).length === 0) {
     throw new Error("SCHEDULE_CONFIG:Agrega al menos una franja horaria para guardar el servicio.");
   }
 }
@@ -830,6 +799,7 @@ async function saveService(supabase: SupabaseClient, businessId: string, service
       name: service.name,
       description: service.description,
       price_amount: service.price,
+      inherit_employee_hours: service.inheritEmployeeHours === true,
       hide_price_publicly: service.hidePricePublicly === true,
       deposit_amount: service.deposit,
       currency_code: "ARS",
@@ -955,7 +925,7 @@ async function createAppointment(
       customer_id: customerId,
       service_id: appointment.serviceId,
       employee_id: appointment.employeeId,
-      source: appointment.source ?? "dashboard",
+      source: appointment.source === "walk_in" ? "walk_in" : "dashboard",
       status: appointment.status,
       appointment_status: appointment.appointmentStatus,
       payment_status: appointment.paymentStatus,
@@ -1224,7 +1194,7 @@ async function rescheduleAppointment(
   ] = await Promise.all([
     supabase
       .from("services")
-      .select("id, public_slug, name, description, price_amount, deposit_amount, duration_minutes, capacity, reservation_lead_minutes, cancellation_lead_minutes, payment_mode, is_public, is_active, hide_price_publicly, custom_fields")
+      .select("id, public_slug, name, description, price_amount, deposit_amount, duration_minutes, capacity, reservation_lead_minutes, cancellation_lead_minutes, payment_mode, is_public, is_active, hide_price_publicly, inherit_employee_hours, custom_fields")
       .eq("id", appointment.service_id)
       .eq("business_id", businessId)
       .limit(1)
@@ -1292,7 +1262,8 @@ async function rescheduleAppointment(
     employee,
     appointmentList,
     new Date(`${date}T12:00:00`),
-    currentAppointment.partySize
+    currentAppointment.partySize,
+    businessClock(timeZone)
   );
   const selectedSlot = availableSlots.find((slot) => (
     slot.date === date &&

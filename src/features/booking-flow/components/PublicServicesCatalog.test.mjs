@@ -48,6 +48,7 @@ function render(publicDescription, publicLogoUrl = "", { loading = false, error 
     "next/link": { default: ({ children, ...props }) => createElement("a", props, children) },
     "@/features/booking-flow/components/PublicBrandFooter": publicBrandFooter,
     "@/components/ui/FormattedText": formattedText,
+    "@/components/ui/PointerTiltCard": { PointerTiltCard: "section" },
     "@/components/ui/Card": { Card: ({ children }) => createElement("section", null, children) },
     "@/components/ui/TextField": { TextField: () => null },
     "@/components/ui/SelectField": { SelectField: () => null },
@@ -179,6 +180,7 @@ function interactiveCatalog() {
     "@/features/booking-flow/components/PublicBusinessHeader": { PublicBusinessHeader: () => null },
     "@/features/booking-flow/components/PublicBrandFooter": publicBrandFooter,
     "@/components/ui/FormattedText": formattedText,
+    "@/components/ui/PointerTiltCard": { PointerTiltCard: "section" },
     "@/components/ui/Card": { Card: "section" },
     "@/components/ui/TextField": { TextField: "search" },
     "@/components/ui/SelectField": { SelectField: "select" },
@@ -272,4 +274,12 @@ test("expanded catalog description uses the shared formatted text renderer", () 
   const html = renderToStaticMarkup(createElement(node.type, node.props));
   assert.match(html, /<strong>Welcome<\/strong>/);
   assert.match(html, /<li><span class="underline">Item<\/span><\/li>/);
+});
+
+test("the professional step stays visible and validates the same resolved choice it highlights", () => {
+  const source = readFileSync(new URL("./BookingFlow/index.tsx", import.meta.url), "utf8");
+  assert.match(source, /bookingStepOrder.filter\(\(step\) => step !== "addons" \|\| activeAddons.length > 0\)/);
+  assert.match(source, /const selectedEmployeeId = selectedEmployee\?\.id \?\? null/);
+  assert.match(source, /selectedEmployeeId=\{selectedEmployeeId\}/);
+  assert.match(source, /getStepValidationMessage\(\s*currentStep,\s*\{ \.\.\.draft, employeeId: selectedEmployeeId,/);
 });

@@ -59,6 +59,22 @@ function setup(kind, maximum, create = false, tier = "pro") {
   return { render, nodes, props, saved, toggles, archived, visibilitySwitch, modal: () => nodes().find((node) => node.type === "PlanLimitModal") };
 }
 
+for (const kind of ["employees", "services"]) {
+  test(`${kind} distinguishes empty lists from filtered results in the shared card`, () => {
+    const app = setup(kind, 1);
+    const copy = kind === "employees" ? messages.es.personnel : messages.es.services;
+    const emptyCard = () => app.nodes().find((node) => node.type === "EmptyListCard");
+    app.render();
+    assert.equal(emptyCard(), undefined);
+    app.props[kind] = [{ ...entity("archived"), isArchived: true }];
+    app.render();
+    assert.equal(emptyCard().props.message, copy.noResults);
+    app.props[kind] = [];
+    app.render();
+    assert.equal(emptyCard().props.message, copy.empty);
+  });
+}
+
 for (const [tier, kind, maximum] of [["pro", "employees", 3], ["pro", "services", 10], ["free", "employees", 1], ["free", "services", 2]]) {
   test(`${tier} ${kind} creation at capacity completes with hidden visibility`, async () => {
     const app = setup(kind, maximum, true, tier);

@@ -51,9 +51,10 @@ export function SuccessState({
           value={draft.selectedSlot ? formatLongDate(draft.selectedSlot.date, locale) : "-"}
         />
         <SummaryRow
-          label={messages.bookingFlow.summary.time}
+          label={draft.selectedSlot?.localTime ? messages.services.businessTime : messages.bookingFlow.summary.time}
           value={draft.selectedSlot ? `${draft.selectedSlot.startTime} - ${draft.selectedSlot.endTime}` : "-"}
         />
+        {draft.selectedSlot?.localTime && <SummaryRow label={messages.services.localTime} value={draft.selectedSlot.localTime} />}
       </div>
       {whatsappReceiptHref ? (
         <div className="mt-4 text-left">

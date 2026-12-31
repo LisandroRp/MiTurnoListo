@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { getAvailableSlotsForEmployee, getAvailableSlotsForEmployees, isDateBlocked, isTimeRangeBlocked, sanitizePublicDayBlocks } from "./booking.ts";
+import { resolveSlotStaff, getAvailableSlotsForEmployee, getAvailableSlotsForEmployees, isDateBlocked, isTimeRangeBlocked, sanitizePublicDayBlocks } from "./booking.ts";
 
 function createService(overrides = {}) {
   return {
@@ -297,4 +297,22 @@ test("hourly overlap checks preserve adjacent slots and enforce business and ful
 test("hour blocks also filter exceptional openings", () => {
   const slots = exceptionalSlots(exceptionalService(), createEmployee(), [], [{ ...hourlyBlock, startsOn: "2026-08-07", endsOn: "2026-08-07", startTime: "10:00", endTime: "10:30" }]);
   assert.deepEqual(slots.filter((slot) => slot.date === "2026-08-07").map((slot) => slot.startTime), ["10:30"]);
+});
+
+test("inherited hours follow each employee and never combine shifts for one long appointment", () => {
+  const staff = [createEmployee(), { ...createEmployee(), id: "employee-2",
+    schedule: createSchedule({ monday: [{ start: "10:00", end: "12:00" }] }) }];
+  const service = createService({ employeeIds: staff.map(({ id }) => id), inheritEmployeeHours: true });
+  const monday = () => getAvailableSlotsForEmployees(service, staff, [], new Date(2026, 7, 3), 1, new Date(2026, 7, 1))
+    .filter((slot) => slot.date === "2026-08-03");
+  assert.deepEqual(monday().map((slot) => slot.startTime), ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"]);
+  assert.equal(resolveSlotStaff(staff, monday()[2], 1, null).selected.id, "employee-2");
+  service.durationMinutes = 90;
+  assert.deepEqual(monday().map((slot) => slot.startTime), ["10:00"]);
+  staff[1].schedule.monday[0].start = "09:00";
+  service.durationMinutes = 30;
+  assert.equal(resolveSlotStaff(staff, monday()[0], 1, null).selected, null);
+  assert.equal(resolveSlotStaff(staff, monday()[0], 1, "employee-2").selected.id, "employee-2");
+  delete service.inheritEmployeeHours;
+  assert.deepEqual(monday().map((slot) => slot.startTime), ["09:00", "09:30"]);
 });

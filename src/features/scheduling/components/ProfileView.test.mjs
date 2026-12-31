@@ -401,7 +401,7 @@ test("shows all three available plans without changing the current tier", () => 
     const html = render(false, { ...profile, subscriptionTier: tier, subscriptionAccessSource: tier === "pro" ? "paid" : "free" });
     const cards = getPlanCards(html);
     assert.equal(cards.length, 3);
-    assert.match(cards[1][2], /150 turnos/);
+    assert.match(cards[1][2], /150 reservas online/);
     assert.match(cards[1][2], /3 integrantes/);
     assert.match(cards[1][2], /10 servicios/);
     assert.match(cards[1][2], /estadísticas básicas/);
@@ -435,8 +435,8 @@ test("plan comparison aligns staff, services and appointments and uses infinity 
   app.render();
   const cards = app.nodes().filter((node) => node.type?.name === "PlanCard");
   assert.deepEqual(cards.map((card) => card.props.features.slice(0, 3)), [
-    ["Hasta 1 integrante visible del personal", "Hasta 2 servicios visibles", "Hasta 15 turnos por mes"],
-    ["Hasta 3 integrantes visibles del personal", "Hasta 10 servicios visibles", "Hasta 150 turnos por mes"],
+    ["Hasta 1 integrante visible del personal", "Hasta 2 servicios visibles", "Hasta 15 reservas online por mes"],
+    ["Hasta 3 integrantes visibles del personal", "Hasta 10 servicios visibles", "Hasta 150 reservas online por mes"],
     ["Personal ilimitado", "Servicios activos ilimitados", "Turnos ilimitados"]
   ]);
   for (const card of cards) {

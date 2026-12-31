@@ -12,6 +12,8 @@ import {
 import { getPayloadErrorMessage, getResponseErrorMessage } from "@/lib/networking/response-errors";
 
 export type PublicBookingPayload = {
+  timeZone: string;
+  fullMonths: string[];
   address: string;
   appointments: Appointment[];
   businessName: string;
@@ -103,7 +105,9 @@ export async function createPublicBooking(serviceId: string, payload: CreatePubl
   });
 
   if (!response.ok) {
-    throw new Error(await getResponseErrorMessage(response, "Unable to create the booking."));
+    if (response.status === 404) throw new Error("El servicio ya no está disponible. Volvé al catálogo.");
+    if (response.status >= 500) throw new Error("No pudimos confirmar el turno. Revisá tu correo antes de reintentar.");
+    throw new Error(await getResponseErrorMessage(response, "No pudimos confirmar el turno. Revisá los datos."));
   }
 
   return response.json() as Promise<{

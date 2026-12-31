@@ -28,6 +28,7 @@ type DashboardViewProps = {
   metrics: DashboardMetric[];
   employees: Employee[];
   services: Service[];
+  timeZone?: string;
   subscriptionTier: SubscriptionTier;
   appointments: Appointment[];
   businessId: string | null;
@@ -44,6 +45,7 @@ export function DashboardView({
   metrics,
   employees,
   services,
+  timeZone,
   subscriptionTier,
   appointments,
   businessId,
@@ -149,6 +151,7 @@ export function DashboardView({
       </section>
 
       <WalkInAppointmentModal
+        timeZone={timeZone}
         businessId={businessId}
         employees={employees}
         isOpen={isWalkInModalOpen}

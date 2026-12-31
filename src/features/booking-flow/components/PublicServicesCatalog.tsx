@@ -8,6 +8,7 @@ import { PublicBusinessHeader } from "@/features/booking-flow/components/PublicB
 import { PublicBrandFooter } from "@/features/booking-flow/components/PublicBrandFooter";
 import { FormattedText } from "@/components/ui/FormattedText";
 import { Card } from "@/components/ui/Card";
+import { PointerTiltCard } from "@/components/ui/PointerTiltCard";
 import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import { cx } from "@/components/ui/utils";
@@ -191,7 +192,7 @@ export function PublicServiceCard({
   const description = service.description.trim();
 
   return (
-    <Card className="group flex min-w-0 flex-col gap-4 transition-all duration-200 hover:border-brand hover:shadow-md motion-reduce:transition-none">
+    <PointerTiltCard intensity={50} className="group flex min-w-0 flex-col gap-4 hover:border-brand">
       <div>
         <div className="flex items-center justify-between gap-3">
           <h3 className={cx("min-w-0 text-lg font-bold leading-snug text-primary sm:text-xl", getServiceTitleOverflowClass(service.name))}>
@@ -248,7 +249,7 @@ export function PublicServiceCard({
         {messages.publicServices.bookAction}
         <FiArrowRight aria-hidden="true" />
       </Link>
-    </Card>
+    </PointerTiltCard>
   );
 }
 

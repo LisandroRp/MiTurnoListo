@@ -1,10 +1,11 @@
 import { ModalPresence } from "@/components/ui/Modal";
-import { ChangeEvent, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChangeEvent, ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FiArrowLeft, FiArrowRight, FiCheck, FiCopy, FiEdit2, FiGrid, FiInfo, FiMoreHorizontal, FiPlus, FiSearch, FiShare2, FiTrash2 } from "react-icons/fi";
 
 import { PlanLimitIndicator } from "@/features/scheduling/components/PlanLimitIndicator";
 import { PlanLimitModal } from "@/components/composed/PlanLimitModal";
+import { EmptyListCard } from "@/components/composed/EmptyListCard";
 import { SectionHeader } from "@/components/composed/SectionHeader";
 import { StepProgress } from "@/components/composed/StepProgress";
 import { DualActionSlot } from "@/components/composed/DualActionSlot";
@@ -52,8 +53,9 @@ type ServicesViewProps = {
   subscriptionTier: SubscriptionTier;
   startsInCreateMode?: boolean;
   startsInCatalogShareMode?: boolean;
+  validateCatalog?: boolean | null;
+  retryOnboardingStatus?: () => void;
   onLeaveSetupCreation?: () => void;
-  onCatalogOpen?: () => void;
   isMercadoPagoConfigured: boolean;
   isTransferConfigured: boolean;
   onSaveService: (service: Service) => Promise<boolean>;
@@ -71,7 +73,7 @@ type ServiceStatusFilter = "all" | "visible" | "hidden" | "archived";
 type ServiceMenuAction = "archive" | "delete" | "unarchive";
 
 const paymentMethods: PaymentMethod[] = ["cash", "card", "transfer", "mixed"];
-const serviceWizardStepOrder: ServiceWizardStep[] = ["details", "booking", "staff", "schedule", "review"];
+const allServiceSteps: ServiceWizardStep[] = ["details", "booking", "staff", "schedule", "review"];
 const visibleServiceEmployeeLimit = 1;
 
 export function ServicesView({
@@ -84,8 +86,9 @@ export function ServicesView({
   subscriptionTier,
   startsInCreateMode = false,
   startsInCatalogShareMode = false,
+  validateCatalog = false,
+  retryOnboardingStatus,
   onLeaveSetupCreation,
-  onCatalogOpen,
   isMercadoPagoConfigured,
   isTransferConfigured,
   onSaveService,
@@ -111,10 +114,6 @@ export function ServicesView({
   const hasCompletedSetupResources = employees.some((employee) => !employee.isArchived) && services.some((service) => !service.isArchived);
   const isCatalogModalOpen = (isSharingCatalog || (startsInCatalogShareMode && hasCompletedSetupResources)) && Boolean(businessId) && mode === "grid";
 
-  useEffect(() => {
-    if (isCatalogModalOpen && hasCompletedSetupResources) onCatalogOpen?.();
-  }, [hasCompletedSetupResources, isCatalogModalOpen, onCatalogOpen]);
-
   function closeCatalogModal() {
     setIsSharingCatalog(false);
     if (startsInCatalogShareMode) onLeaveSetupCreation?.();
@@ -130,7 +129,16 @@ export function ServicesView({
     !employee.isArchived && employee.isVisible && (!includedEmployeeIds || includedEmployeeIds.has(employee.id))
   );
   const assignableEmployeeIds = new Set(assignableEmployees.map((employee) => employee.id));
+  const visibleServices = services.filter((service) =>
+    !service.isArchived && service.isVisible && (!includedVisibleIds || includedVisibleIds.has(service.id))
+  );
+  const emptyCatalogReason = !employees.some((employee) => !employee.isArchived) ? "noStaff"
+    : !assignableEmployees.length ? "hiddenStaff"
+    : !visibleServices.length ? "noPublicServices"
+    : !visibleServices.some((service) => service.employeeIds.some((id) => assignableEmployeeIds.has(id))) ? "noAssignments"
+    : "checkFailed";
 
+  const serviceWizardStepOrder = allServiceSteps.filter((step) => step !== "schedule" || !draft.inheritEmployeeHours);
   const currentStep = serviceWizardStepOrder[currentStepIndex] ?? "details";
   const stepItems = serviceWizardStepOrder.map((step) => ({
     id: step,
@@ -161,14 +169,14 @@ export function ServicesView({
     setMode("form");
   }
 
-  function startEdit(service: Service) {
+  function startEdit(service: Service, step: ServiceWizardStep = "details") {
     setDraft(normalizeServiceDraft({
       ...service,
       employeeIds: [...service.employeeIds]
     }));
     setCancellationLeadUnit(getCancellationLeadUnit(service.cancellationLeadMinutes));
     setEditingId(service.id);
-    setCurrentStepIndex(0);
+    setCurrentStepIndex(allServiceSteps.indexOf(step));
     setValidationMessage(null);
     setMode("form");
   }
@@ -756,6 +764,15 @@ export function ServicesView({
                 {messages.services.emptyAssignedStaff}
               </p>
             )}
+            <CheckboxField
+              label={messages.services.inheritHours}
+              checked={draft.inheritEmployeeHours === true}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setDraft((current) => ({ ...current, inheritEmployeeHours: checked }));
+              }}
+            />
+            {!draft.employeeIds.length && <p className="text-sm text-warning">{messages.services.unassigned}</p>}
             </FormSection>
           ) : null}
 
@@ -835,7 +852,7 @@ export function ServicesView({
         onEmployeeChange={setServiceEmployeeFilter}
       />
 
-      <section className="overflow-hidden rounded-3xl border border-subtle bg-surface shadow-sm">
+      <section className={filteredServices.length > 0 ? "overflow-hidden rounded-3xl border border-subtle bg-surface shadow-sm" : undefined}>
         {filteredServices.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[66rem] border-collapse text-left">
@@ -935,9 +952,7 @@ export function ServicesView({
             </table>
           </div>
         ) : (
-          <div className="p-6">
-            <p className="text-sm text-muted">{services.length > 0 ? messages.services.noResults : messages.services.empty}</p>
-          </div>
+          <EmptyListCard message={services.length > 0 ? messages.services.noResults : messages.services.empty} />
         )}
       </section>
 
@@ -954,6 +969,13 @@ export function ServicesView({
 
       <ModalPresence>{isCatalogModalOpen && businessId ? (
         <ShareCatalogModal
+          validateCatalog={validateCatalog}
+          retryOnboardingStatus={retryOnboardingStatus}
+          emptyCatalogReason={emptyCatalogReason}
+          onAssignStaff={() => {
+            closeCatalogModal();
+            if (visibleServices.length) startEdit(visibleServices[0], "staff");
+          }}
           messages={messages}
           catalogUrl={getPublicCatalogUrl(businessSlug || businessId)}
           onClose={closeCatalogModal}
@@ -1416,7 +1438,7 @@ function ServiceReview({ messages, service, employees }: { messages: Messages; s
             <ServiceFact label={messages.services.deposit} value={formatCurrency(service.deposit)} />
             <ServiceFact label={messages.services.paymentMethod} value={messages.paymentMethods[service.paymentMethod]} />
             <ServiceFact label={messages.services.cancellationLeadTime} value={formatCancellationLeadTime(service.cancellationLeadMinutes, messages)} />
-            <ServiceFact label={messages.services.schedule} value={`${scheduleRangeCount} ${messages.services.ranges}`} />
+            <ServiceFact label={messages.services.schedule} value={service.inheritEmployeeHours ? messages.services.inheritHours : `${scheduleRangeCount} ${messages.services.ranges}`} />
           </dl>
         </div>
       </div>
@@ -1472,7 +1494,7 @@ function ServiceReview({ messages, service, employees }: { messages: Messages; s
 
       <div className="grid gap-3">
         <h3 className="text-sm font-bold text-primary">{messages.services.schedule}</h3>
-        {scheduleRangeCount > 0 ? (
+        {service.inheritEmployeeHours ? <p>{messages.services.inheritHours}</p> : scheduleRangeCount > 0 ? (
           <div className="grid gap-2">
             {dayKeys.map((day) => {
               const ranges = service.schedule[day] ?? [];
@@ -1656,10 +1678,6 @@ function getServiceStepValidationMessage(
 
   if (step === "booking" && !hasValidServiceCustomFields(service.customFields)) {
     return messages.services.validation.customFields;
-  }
-
-  if (step === "staff" && service.employeeIds.length === 0) {
-    return messages.services.validation.staff;
   }
 
   if (step === "schedule" && getScheduleRangeCount(service.schedule) === 0) {

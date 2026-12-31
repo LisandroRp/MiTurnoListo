@@ -3,6 +3,8 @@
 @theme inline {
   --color-page: var(--page);
   --color-shell: var(--shell);
+  --color-chat-background: #f6e4d3;
+  --color-chat-heading: oklch(0 0 0);
   --color-sidebar: var(--sidebar);
   --color-surface: var(--surface);
   --color-surface-strong: var(--surface-strong);
@@ -23,6 +25,7 @@
   --color-danger-soft: var(--danger-soft);
   --color-on-danger: var(--on-danger);
   --color-success: var(--success);
+  --color-on-success: oklch(1 0 0);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);

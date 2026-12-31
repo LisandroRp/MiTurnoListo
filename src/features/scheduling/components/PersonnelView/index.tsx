@@ -9,7 +9,7 @@ import { StepProgress } from "@/components/composed/StepProgress";
 import { DualActionSlot } from "@/components/composed/DualActionSlot";
 import { useDualActionVisibility } from "@/components/composed/useDualActionVisibility";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { EmptyListCard } from "@/components/composed/EmptyListCard";
 import { PointerTiltCard } from "@/components/ui/PointerTiltCard";
 import { ImageUploadField } from "@/components/ui/ImageUploadField";
 import { TextAreaField } from "@/components/ui/TextAreaField";
@@ -530,9 +530,7 @@ export function PersonnelView({
           </PointerTiltCard>
           );
         }) : (
-          <Card className="h-fit">
-            <p className="text-sm text-muted">{messages.personnel.empty}</p>
-          </Card>
+          <EmptyListCard message={employees.length > 0 ? messages.personnel.noResults : messages.personnel.empty} />
         )}
       </section>
 

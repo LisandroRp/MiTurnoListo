@@ -24,6 +24,7 @@ type BookingCancellationEmailInput = BookingEmailInput & {
 };
 
 type AppointmentEmailContext = {
+  timeZone: string;
   appointmentId: string;
   businessId: string;
   businessName: string;
@@ -51,8 +52,8 @@ export async function sendBookingCreatedEmails(input: BookingEmailInput) {
   const results = await Promise.all([
     sendEmail({
       html: bookingConfirmationEmail({
-        appointmentDate: formatAppointmentDateOnly(context.startsAt),
-        appointmentTime: formatAppointmentTimeOnly(context.startsAt),
+        appointmentDate: formatAppointmentDateOnly(context.startsAt, context.timeZone),
+        appointmentTime: formatAppointmentTimeOnly(context.startsAt, context.timeZone),
         businessName: context.businessName,
         customerName: context.customerName,
         employeeName: context.employeeName,
@@ -78,8 +79,8 @@ export async function sendBookingConfirmedEmails(input: BookingEmailInput) {
   const results = await Promise.all([
     sendEmail({
       html: bookingConfirmationEmail({
-        appointmentDate: formatAppointmentDateOnly(context.startsAt),
-        appointmentTime: formatAppointmentTimeOnly(context.startsAt),
+        appointmentDate: formatAppointmentDateOnly(context.startsAt, context.timeZone),
+        appointmentTime: formatAppointmentTimeOnly(context.startsAt, context.timeZone),
         businessName: context.businessName,
         customerName: context.customerName,
         employeeName: context.employeeName,
@@ -106,7 +107,7 @@ export async function sendBookingCancelledEmails(input: BookingCancellationEmail
   const results = await Promise.all([
     sendEmail({
       html: bookingCancellationEmail({
-        appointmentDateTime: formatAppointmentDate(context.startsAt),
+        appointmentDateTime: formatAppointmentDate(context.startsAt, context.timeZone),
         businessName: context.businessName,
         cancellationReason,
         customerName: context.customerName,
@@ -151,7 +152,7 @@ async function sendBusinessBookingNotificationEmail(context: AppointmentEmailCon
 
   return sendEmail({
     html: businessBookingNotificationEmail({
-      appointmentDateTime: formatAppointmentDate(context.startsAt),
+      appointmentDateTime: formatAppointmentDate(context.startsAt, context.timeZone),
       businessName: context.businessName,
       customerEmail: context.customerEmail,
       customerName: context.customerName,
@@ -178,7 +179,7 @@ async function sendBusinessPaymentConfirmedEmail(context: AppointmentEmailContex
 
   return sendEmail({
     html: businessPaymentConfirmedEmail({
-      appointmentDateTime: formatAppointmentDate(context.startsAt),
+      appointmentDateTime: formatAppointmentDate(context.startsAt, context.timeZone),
       businessName: context.businessName,
       customerEmail: context.customerEmail,
       customerName: context.customerName,
@@ -204,7 +205,7 @@ async function sendBusinessBookingCancelledEmail(context: AppointmentEmailContex
 
   return sendEmail({
     html: businessBookingCancellationEmail({
-      appointmentDateTime: formatAppointmentDate(context.startsAt),
+      appointmentDateTime: formatAppointmentDate(context.startsAt, context.timeZone),
       businessName: context.businessName,
       cancellationReason: context.cancellationReason,
       customerEmail: context.customerEmail,
@@ -247,7 +248,7 @@ async function getAppointmentEmailContext(appointmentId: string) {
   const [businessResult, employeeResult, serviceResult, paymentSettingsResult] = await Promise.all([
     supabase
       .from("businesses")
-      .select("name")
+      .select("name, timezone")
       .eq("id", appointment.business_id)
       .limit(1)
       .maybeSingle(),
@@ -278,6 +279,7 @@ async function getAppointmentEmailContext(appointmentId: string) {
   return {
     appointmentId: appointment.id,
     businessId: appointment.business_id,
+    timeZone: businessResult.data?.timezone ?? "America/Argentina/Buenos_Aires",
     businessName: businessResult.data?.name ?? "MiTurnoListo",
     customerEmail: appointment.customer_email_snapshot,
     customerName: appointment.customer_name_snapshot,
@@ -327,35 +329,35 @@ async function getBusinessOwnerContext(supabase: SupabaseClient, businessId: str
   };
 }
 
-function formatAppointmentDate(startsAt: string) {
+function formatAppointmentDate(startsAt: string, timeZone: string) {
   return new Intl.DateTimeFormat("es-AR", {
     dateStyle: "full",
     timeStyle: "short",
-    timeZone: "America/Argentina/Buenos_Aires"
+    timeZone
   }).format(new Date(startsAt));
 }
 
-function formatAppointmentDateOnly(startsAt: string) {
+function formatAppointmentDateOnly(startsAt: string, timeZone: string) {
   return new Intl.DateTimeFormat("es-AR", {
     dateStyle: "full",
-    timeZone: "America/Argentina/Buenos_Aires"
+    timeZone
   }).format(new Date(startsAt));
 }
 
-function formatAppointmentTimeOnly(startsAt: string) {
+function formatAppointmentTimeOnly(startsAt: string, timeZone: string) {
   return new Intl.DateTimeFormat("es-AR", {
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: "America/Argentina/Buenos_Aires"
+    timeZone
   }).format(new Date(startsAt));
 }
 
 function buildBookingCreatedCustomerText(context: AppointmentEmailContext) {
-  return `Hola ${context.customerName}, recibimos tu reserva para ${context.serviceName} en ${context.businessName}. Fecha: ${formatAppointmentDate(context.startsAt)}. Profesional: ${context.employeeName}.${buildTransferReceiptText(context)} ${buildCancellationText(context)}`;
+  return `Hola ${context.customerName}, recibimos tu reserva para ${context.serviceName} en ${context.businessName}. Fecha: ${formatAppointmentDate(context.startsAt, context.timeZone)}. Profesional: ${context.employeeName}.${buildTransferReceiptText(context)} ${buildCancellationText(context)}`;
 }
 
 function buildBookingConfirmedText(context: AppointmentEmailContext) {
-  return `Hola ${context.customerName}, tu turno en ${context.businessName} quedó confirmado. Servicio: ${context.serviceName}. Fecha: ${formatAppointmentDate(context.startsAt)}. ${buildCancellationText(context)}`;
+  return `Hola ${context.customerName}, tu turno en ${context.businessName} quedó confirmado. Servicio: ${context.serviceName}. Fecha: ${formatAppointmentDate(context.startsAt, context.timeZone)}. ${buildCancellationText(context)}`;
 }
 
 function buildBookingCancelledCustomerText(context: AppointmentEmailContext, cancellationReason: string, wasRefunded: boolean) {
@@ -366,21 +368,21 @@ function buildBookingCancelledCustomerText(context: AppointmentEmailContext, can
     ? ` Motivo de cancelación: ${cancellationReason.trim()}.`
     : "";
 
-  return `Hola ${context.customerName}, tu turno en ${context.businessName} fue cancelado. Servicio: ${context.serviceName}. Fecha: ${formatAppointmentDate(context.startsAt)}.${reasonText}${refundText}`;
+  return `Hola ${context.customerName}, tu turno en ${context.businessName} fue cancelado. Servicio: ${context.serviceName}. Fecha: ${formatAppointmentDate(context.startsAt, context.timeZone)}.${reasonText}${refundText}`;
 }
 
 function buildBusinessNotificationText(context: AppointmentEmailContext) {
-  return `Nueva reserva para ${context.serviceName}. Cliente: ${context.customerName}. Fecha: ${formatAppointmentDate(context.startsAt)}. Teléfono: ${context.customerPhone}.${buildTransferReceiptText(context)}`;
+  return `Nueva reserva para ${context.serviceName}. Cliente: ${context.customerName}. Fecha: ${formatAppointmentDate(context.startsAt, context.timeZone)}. Teléfono: ${context.customerPhone}.${buildTransferReceiptText(context)}`;
 }
 
 function buildBusinessPaymentConfirmedText(context: AppointmentEmailContext) {
-  return `Pago confirmado por Mercado Pago para ${context.serviceName}. Cliente: ${context.customerName}. Fecha: ${formatAppointmentDate(context.startsAt)}. Total: ${formatCurrency(context.totalAmount)}.`;
+  return `Pago confirmado por Mercado Pago para ${context.serviceName}. Cliente: ${context.customerName}. Fecha: ${formatAppointmentDate(context.startsAt, context.timeZone)}. Total: ${formatCurrency(context.totalAmount)}.`;
 }
 
 function buildBusinessBookingCancelledText(context: AppointmentEmailContext, wasRefunded: boolean) {
   const refundText = wasRefunded ? " Se solicito el reembolso en Mercado Pago." : "";
 
-  return `Turno cancelado para ${context.serviceName}. Cliente: ${context.customerName}. Fecha: ${formatAppointmentDate(context.startsAt)}.${refundText}`;
+  return `Turno cancelado para ${context.serviceName}. Cliente: ${context.customerName}. Fecha: ${formatAppointmentDate(context.startsAt, context.timeZone)}.${refundText}`;
 }
 
 function buildTransferReceiptText(context: AppointmentEmailContext) {

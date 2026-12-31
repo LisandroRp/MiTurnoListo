@@ -94,3 +94,14 @@ test("metric cards and personnel use medium tilt while personnel retains its bra
     assert.match(source, /usePointerTilt<HTMLButtonElement>\(\{ intensity: 100, shadow: true \}\)/);
   }
 });
+
+test("public services and selectable professionals share the statistics tilt without double lift", () => {
+  const base = new URL("../../features/booking-flow/components/", import.meta.url);
+  const catalog = readFileSync(new URL("PublicServicesCatalog.tsx", base), "utf8");
+  const staff = readFileSync(new URL("BookingFlow/steps/EmployeeStep.tsx", base), "utf8");
+  assert.match(catalog, /<PointerTiltCard intensity=\{50\}/);
+  assert.match(staff, /usePointerTilt<HTMLButtonElement>\(\{ intensity: 50, shadow: true, lift: true \}\)/);
+  assert.match(staff, /<button\s+key=\{employee\.id\}\s+\{\.\.\.tilt\}/);
+  assert.match(staff, /aria-pressed=\{selectedEmployeeId === employee.id\}/);
+  assert.doesNotMatch(staff, /hover:-translate-y/);
+});

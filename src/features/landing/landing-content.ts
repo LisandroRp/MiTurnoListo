@@ -20,7 +20,7 @@ export const landingPlans: readonly LandingPlan[] = [
     price: "$0",
     amount: 0,
     description: "Para empezar a ordenar tus primeros turnos.",
-    perks: ["Hasta 1 integrante visible del personal", "Hasta 2 servicios visibles", "Hasta 15 turnos por mes", "Calendario y reservas manuales", "Estadísticas y pagos avanzados bloqueados"]
+    perks: ["Hasta 1 integrante visible del personal", "Hasta 2 servicios visibles", "Hasta 15 reservas online por mes", "Calendario y reservas manuales", "Estadísticas y pagos avanzados bloqueados"]
   },
   {
     id: "pro",
@@ -28,7 +28,7 @@ export const landingPlans: readonly LandingPlan[] = [
     price: formatSubscriptionPrice(subscriptionPrices.pro, "es"),
     amount: subscriptionPrices.pro,
     description: "Para empezar a automatizar la agenda de tu negocio.",
-    perks: ["Hasta 3 integrantes visibles del personal", "Hasta 10 servicios visibles", "Hasta 150 turnos por mes", "Reservas por link y QR", "Pagos online y estadísticas básicas"],
+    perks: ["Hasta 3 integrantes visibles del personal", "Hasta 10 servicios visibles", "Hasta 150 reservas online por mes", "Reservas por link y QR", "Pagos online y estadísticas básicas"],
     highlighted: true
   },
   {

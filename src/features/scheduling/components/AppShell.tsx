@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { FiBarChart2, FiCalendar, FiCreditCard, FiDollarSign, FiGift, FiGrid, FiHome, FiMenu, FiMessageSquare, FiPlusCircle, FiRefreshCw, FiUser, FiUserCheck, FiUsers } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
@@ -30,11 +31,20 @@ export function AppShell({ children }: AppShellProps) {
   const didReconcileSubscription = useRef(false);
   const didShowFreeLimitToast = useRef(false);
   const { logout, userId } = useAuth();
-  const { appointments, businessId, dismissToast, onboardingStep, isLoading, loadError, messages, profile, refreshWorkspaceSubscription, showToast, theme, toasts } = useScheduling();
+  const { appointments, businessId, dismissToast, onboardingStep, completeWhatsAppSetup, isLoading, loadError, messages, profile, refreshWorkspaceSubscription, showToast, theme, toasts } = useScheduling();
+  const monthlyUsage = getMonthlyAppointmentUsage(appointments, new Date(), profile.timeZone);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const setupAction = searchParams.get(setupCreationQuery);
-  const isSetupFlow = ((pathname === "/personal" || pathname === "/servicios") && setupAction === setupCreationValue) ||
+  const isWhatsAppSetup = pathname === "/mensajes" && setupAction === setupCatalogShareValue;
+  useEffect(() => {
+    if (!isWhatsAppSetup || isLoading || loadError || !profile.businessSlug || onboardingStep !== "catalog") return;
+    void completeWhatsAppSetup().catch(() => {
+      showToast({ tone: "error", title: messages.setupGuide.catalogCompletionError });
+    });
+  }, [isWhatsAppSetup, isLoading, loadError, profile.businessSlug, onboardingStep, completeWhatsAppSetup, messages.setupGuide.catalogCompletionError, showToast]);
+
+  const isSetupFlow = isWhatsAppSetup || ((pathname === "/personal" || pathname === "/servicios") && setupAction === setupCreationValue) ||
     (pathname === "/servicios" && setupAction === setupCatalogShareValue && onboardingStep === "catalog");
   const activeView = pathname.startsWith("/calendario")
     ? "calendar"
@@ -113,7 +123,7 @@ export function AppShell({ children }: AppShellProps) {
       didShowFreeLimitToast.current ||
       isLoading ||
       !isFreePlan(profile.subscriptionTier) ||
-      !hasReachedFreeMonthlyAppointmentLimit(getMonthlyAppointmentUsage(appointments))
+      !hasReachedFreeMonthlyAppointmentLimit(monthlyUsage)
     ) {
       return;
     }
@@ -127,7 +137,7 @@ export function AppShell({ children }: AppShellProps) {
         String(freePlanLimits.monthlyAppointments)
       )
     });
-  }, [appointments, isLoading, messages, profile.subscriptionTier, showToast]);
+  }, [monthlyUsage, isLoading, messages, profile.subscriptionTier, showToast]);
 
   if (loadError) {
     return (
@@ -232,6 +242,18 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </header>
         <div className="pb-safe-6 mx-auto grid min-w-0 max-w-[1440px] gap-6 overflow-auto px-4 pt-5 sm:px-6 lg:px-8 lg:pb-5">
+          {!isLoading && pathname === "/inicio" && onboardingStep === "complete" &&
+            !appointments.some((appointment) => appointment.source === "public") ? (
+              <Card className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-bold text-primary">{messages.setupGuide.firstBooking}</h2>
+                  <p className="text-sm text-muted">{messages.setupGuide.catalogHint}</p>
+                </div>
+                <Link href="/servicios?setup=share-catalog" className="flex items-center gap-2 font-semibold text-success">
+                  <FaWhatsapp aria-hidden="true" /> {messages.services.whatsappShare}
+                </Link>
+              </Card>
+            ) : null}
           {isLoading ? <ContentLoadingState /> : children}
         </div>
       </main>
@@ -240,7 +262,7 @@ export function AppShell({ children }: AppShellProps) {
         <FreePlanUsagePrompt
           messages={messages}
           userId={userId}
-          usage={getMonthlyAppointmentUsage(appointments)}
+          usage={monthlyUsage}
           tier={profile.subscriptionTier}
         />
       ) : null}

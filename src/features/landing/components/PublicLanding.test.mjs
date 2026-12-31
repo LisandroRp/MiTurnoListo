@@ -41,17 +41,17 @@ test("landing publishes all three plans with available signup and plan entry poi
   assert.match(section, /lg:grid-cols-3/);
   assert.match(section, /lg:grid-rows-subgrid/);
   assert.deepEqual(content.landingPlans.map((plan) => plan.perks.slice(0, 3)), [
-    ["Hasta 1 integrante visible del personal", "Hasta 2 servicios visibles", "Hasta 15 turnos por mes"],
-    ["Hasta 3 integrantes visibles del personal", "Hasta 10 servicios visibles", "Hasta 150 turnos por mes"],
+    ["Hasta 1 integrante visible del personal", "Hasta 2 servicios visibles", "Hasta 15 reservas online por mes"],
+    ["Hasta 3 integrantes visibles del personal", "Hasta 10 servicios visibles", "Hasta 150 reservas online por mes"],
     ["Personal ilimitado", "Servicios activos ilimitados", "Turnos ilimitados"]
   ]);
   const cards = [...section.matchAll(/<article[^>]*>([\s\S]*?)<\/article>/g)].map((match) => match[1]);
   assert.equal(cards.length, 3);
-  assert.match(cards[0], /15 turnos/);
+  assert.match(cards[0], /15 reservas online/);
   assert.match(cards[0], /href="\/login\?mode=signup"/);
   assert.match(cards[1], /PRO/);
   assert.match(cards[1], /30\.000/);
-  assert.match(cards[1], /150 turnos/);
+  assert.match(cards[1], /150 reservas online/);
   assert.match(cards[1], /3 integrantes/);
   assert.match(cards[1], /10 servicios/);
   assert.match(cards[1], /href="\/perfil#planes"/);

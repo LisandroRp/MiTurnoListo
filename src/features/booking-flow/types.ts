@@ -6,6 +6,7 @@ export type BookingSlot = {
   date: string;
   startTime: string;
   endTime: string;
+  localTime?: string | null;
   remainingCapacity: number;
   employeeAvailability: BookingSlotEmployeeAvailability[];
 };

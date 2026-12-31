@@ -168,3 +168,12 @@ for (const [tier, action, table, maximum] of [["pro", "saveEmployee", "employees
     }
   });
 }
+
+test("services preserve explicit inheritance and default old payloads to custom hours", async () => {
+  for (const inheritEmployeeHours of [true, false, undefined]) {
+    const app = setup();
+    const response = await app.save("saveService", { ...service, inheritEmployeeHours, employeeIds: [] });
+    assert.equal(response.status, 200);
+    assert.equal(app.writes.find((write) => write.table === "services").values.inherit_employee_hours, inheritEmployeeHours === true);
+  }
+});

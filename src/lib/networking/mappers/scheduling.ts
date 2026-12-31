@@ -61,6 +61,7 @@ type ServiceRow = {
   payment_mode: PaymentMethod;
   is_public: boolean;
   is_active: boolean;
+  inherit_employee_hours?: boolean;
   hide_price_publicly?: boolean;
   custom_fields?: unknown;
 };
@@ -203,6 +204,7 @@ export function mapServices(
     description: service.description,
     specialAvailability: specialAvailability.filter((opening) => opening.serviceId === service.id),
     price: service.price_amount,
+    inheritEmployeeHours: service.inherit_employee_hours === true,
     hidePricePublicly: service.hide_price_publicly === true,
     capacity: service.capacity,
     deposit: service.deposit_amount,
@@ -393,6 +395,7 @@ export function mapProfile(
       subscriptionAccessSource
     },
     businessName: business.name,
+    timeZone: business.timezone,
     businessSlug: business.public_slug ?? "",
     address: business.address ?? "",
     publicDescription: business.public_description ?? "",

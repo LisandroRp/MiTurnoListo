@@ -25,35 +25,21 @@ export function hasReachedFreeMonthlyAppointmentLimit(usage: number) {
   return usage >= freePlanLimits.monthlyAppointments;
 }
 
-export function getCurrentMonthRange(referenceDate = new Date()) {
-  const start = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth(), 1));
-  const end = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth() + 1, 1));
-
-  return {
-    start: start.toISOString(),
-    end: end.toISOString()
-  };
+export function getMonthlyAppointmentUsage(
+  appointments: { source?: string; appointmentStatus?: string; date: string; status?: string }[],
+  referenceDate = new Date(),
+  timeZone?: string
+) {
+  const parts = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", timeZone }).formatToParts(referenceDate);
+  const month = `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}`;
+  return appointments.filter((appointment) =>
+    appointment.source === "public" &&
+    appointment.appointmentStatus !== "cancelled" &&
+    appointment.appointmentStatus !== "rescheduled" &&
+    appointment.status !== "cancelled" &&
+    appointment.date.slice(0, 7) === month
+  ).length;
 }
-
-export function getMonthlyAppointmentUsage(appointments: { appointmentStatus?: string; date: string; status?: string }[], referenceDate = new Date()) {
-  const currentYear = referenceDate.getFullYear();
-  const currentMonth = referenceDate.getMonth();
-
-  return appointments.filter((appointment) => {
-    if (
-      appointment.appointmentStatus === "cancelled" ||
-      appointment.appointmentStatus === "rescheduled" ||
-      appointment.status === "cancelled"
-    ) {
-      return false;
-    }
-
-    const appointmentDate = new Date(`${appointment.date}T12:00:00`);
-
-    return appointmentDate.getFullYear() === currentYear && appointmentDate.getMonth() === currentMonth;
-  }).length;
-}
-
 
 export function getPlanLimitMessage(error: unknown): string | null {
   if (!error || typeof error !== "object") return null;
